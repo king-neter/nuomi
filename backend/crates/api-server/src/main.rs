@@ -1,5 +1,7 @@
+use api_server::bootstrap::ensure_bootstrap_admin;
 use api_server::build_router;
-use nbs_app_core::AppConfig;
+use api_server::state::AppState;
+use nbs_app_core::{AppConfig, AppInfra, connect_database, connect_redis};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
@@ -11,8 +13,37 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let addr = config.bind_addr();
     tracing::info!(?config, addr = %addr, "starting NBS api-server");
 
+    let infra = match config.database_url.as_deref() {
+        Some(db_url) => {
+            let db = connect_database(db_url).await?;
+            tracing::info!("connected to PostgreSQL");
+
+            let redis = match config.redis_url.as_deref() {
+                Some(r_url) => match connect_redis(r_url).await {
+                    Ok(conn) => {
+                        tracing::info!("connected to Redis");
+                        Some(conn)
+                    }
+                    Err(err) => {
+                        tracing::warn!(error = %err, "Redis unavailable; falling back to PostgreSQL");
+                        None
+                    }
+                },
+                None => None,
+            };
+
+            ensure_bootstrap_admin(&db, &config).await;
+            Some(AppInfra { db, redis })
+        }
+        None => {
+            tracing::warn!("DATABASE_URL not configured; running in health-only mode");
+            None
+        }
+    };
+
+    let state = AppState::new(config, infra);
     let listener = TcpListener::bind(&addr).await?;
-    let app = build_router();
+    let app = build_router(state);
 
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

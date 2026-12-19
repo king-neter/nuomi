@@ -1,0 +1,2699 @@
+openapi: 3.1.0
+info:
+  title: NBS 糯米电竞门店经营数据管理系统 API
+  version: 0.1.0
+  description: |
+    NBS（开发实施基线 V1.2）REST API 基础契约，供 React 管理后台与 uni-app 微信小程序共用。
+
+    通用约定（第 10.1 节）：
+    - 所有业务接口统一挂载于 `/api/v1` 前缀；服务另在根路径提供 `GET /healthz` 存活探针。
+    - 请求与响应默认采用 `application/json`（文件上传与文件导出除外）。
+    - 金额字段统一使用十进制字符串（`format: decimal`，如 `"520.00"`），严禁使用 IEEE 754 浮点数传输或计算金额。
+    - 营业日期使用 `YYYY-MM-DD`（PostgreSQL `DATE`），时间戳使用 RFC 3339 / ISO 8601（PostgreSQL `TIMESTAMPTZ`）。
+    - 响应与请求通过 `x-request-id` 头传递链路追踪 ID，并在错误体 `ErrorBody.requestId` 中回显。
+    - 菜单可见性与 API 授权分离；每个受保护接口均通过自定义扩展字段 `x-permission` 标注所需权限编码，最终由后端强制执行认证、权限、数据范围与状态机校验。
+    - 所有列表排序字段仅允许各接口声明的白名单值，禁止将任意客户端字符串拼接至 SQL。
+    - 尚未取得原始 Excel 及真实系统导出样本确认的指标、分类明细与计算口径均显式标记 `TODO(NBS-010)`，严禁前端或调用方猜测财务公式。
+  license:
+    name: UNLICENSED
+    identifier: LicenseRef-Proprietary
+
+servers:
+  - url: /api/v1
+    description: NBS API v1 基础路径
+
+tags:
+  - name: Health
+    description: 健康检查探针
+  - name: Auth
+    description: 认证、会话、当前用户权限与双端动态菜单
+  - name: Users
+    description: 用户管理
+  - name: Roles
+    description: 角色与角色权限管理
+  - name: Permissions
+    description: 权限定义查询
+  - name: Menus
+    description: PC 与小程序动态菜单管理
+  - name: BusinessDaily
+    description: 每日经营数据录入、审核、驳回、撤回与更正申请
+  - name: Imports
+    description: Excel 上传、校验、预览、冲突确认与取消
+  - name: Exports
+    description: 日报与月报 Excel 导出（含公式注入防护）
+  - name: Reports
+    description: 正式经营报表（仅汇总已审核通过/已锁定或已核验历史数据）
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: healthCheck
+      summary: API v1 健康检查
+      description: 存活探针；根路径 `/healthz` 返回相同载荷。
+      security: []
+      responses:
+        "200":
+          description: 服务正常
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: loginWithPassword
+      summary: 后台账号密码登录
+      description: 受登录失败限速与临时锁定策略保护；禁用或锁定中账户将被拒绝。
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordLoginRequest"
+      responses:
+        "200":
+          description: 登录成功
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshSession
+      summary: 刷新会话令牌
+      description: 校验并轮换 Refresh Token；已撤销、过期或对应用户已禁用/锁定时拒绝。
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+      responses:
+        "200":
+          description: 刷新成功
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutSession
+      summary: 登出并撤销当前会话
+      x-permission: null
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoutRequest"
+      responses:
+        "204":
+          description: 登出成功
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/wechat/login:
+    post:
+      tags: [Auth]
+      operationId: loginWithWechat
+      summary: 微信小程序登录
+      description: 微信 code 换取身份在服务端完成，AppSecret 不得下发至前端。
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WechatLoginRequest"
+      responses:
+        "200":
+          description: 登录成功
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: 获取当前登录用户信息
+      x-permission: null
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      responses:
+        "200":
+          description: 当前用户信息
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /auth/me/permissions:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUserPermissions
+      summary: 获取当前登录用户权限编码集合
+      x-permission: null
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      responses:
+        "200":
+          description: 权限集合与版本
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPermissionsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /me/menus:
+    get:
+      tags: [Auth, Menus]
+      operationId: getCurrentUserMenus
+      summary: 获取当前用户在指定平台的动态菜单树
+      description: |
+        通过 `platform=ADMIN` 获取 React 管理后台菜单树，或 `platform=MINIAPP` 获取 uni-app 小程序菜单树。
+        仅返回 `enabled && visible` 且当前用户持有对应 `permissionCode`、且 `componentKey` 命中白名单的节点。
+        菜单可见性与 API 授权相互独立。
+      x-permission: null
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/PlatformQueryRequired"
+      responses:
+        "200":
+          description: 动态菜单树
+          headers:
+            x-request-id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuTreeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /users:
+    get:
+      tags: [Users]
+      operationId: listUsers
+      summary: 用户列表
+      description: "排序白名单 `sortBy`: `createdAt`, `username`, `realName`, `lastLoginAt`, `status`。"
+      x-permission: system:user:list
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+          description: 按用户名、姓名或手机号筛选
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/UserStatus"
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, username, realName, lastLoginAt, status]
+            default: createdAt
+        - $ref: "#/components/parameters/SortOrder"
+      responses:
+        "200":
+          description: 分页用户列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageResponseMeta"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/UserSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Users]
+      operationId: createUser
+      summary: 创建用户
+      x-permission: system:user:create
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: 用户详情
+      x-permission: system:user:list
+      responses:
+        "200":
+          description: 用户详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Users]
+      operationId: updateUser
+      summary: 修改用户基础信息
+      x-permission: system:user:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /users/{id}/status:
+    put:
+      tags: [Users]
+      operationId: updateUserStatus
+      summary: 启用/禁用用户
+      description: 禁止禁用最后一个有效 `SUPER_ADMIN`；禁用后旧会话必须立即失效。
+      x-permission: system:user:disable
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserStatusRequest"
+      responses:
+        "200":
+          description: 状态更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /users/{id}/roles:
+    put:
+      tags: [Users]
+      operationId: assignUserRoles
+      summary: 为用户分配角色
+      description: 禁止移除最后一个有效 `SUPER_ADMIN` 用户的 `SUPER_ADMIN` 角色；变更后刷新权限版本。
+      x-permission: system:user:assign-role
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignUserRolesRequest"
+      responses:
+        "200":
+          description: 分配成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /roles:
+    get:
+      tags: [Roles]
+      operationId: listRoles
+      summary: 角色列表
+      description: "排序白名单 `sortBy`: `createdAt`, `roleCode`, `roleName`。"
+      x-permission: system:role:list
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, roleCode, roleName]
+            default: createdAt
+        - $ref: "#/components/parameters/SortOrder"
+      responses:
+        "200":
+          description: 分页角色列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageResponseMeta"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/RoleSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Roles]
+      operationId: createRole
+      summary: 创建角色
+      x-permission: system:role:create
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoleRequest"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /roles/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    get:
+      tags: [Roles]
+      operationId: getRole
+      summary: 角色详情
+      x-permission: system:role:list
+      responses:
+        "200":
+          description: 角色详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Roles]
+      operationId: updateRole
+      summary: 修改角色
+      x-permission: system:role:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoleRequest"
+      responses:
+        "200":
+          description: 修改成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Roles]
+      operationId: deleteRole
+      summary: 删除角色
+      description: 禁止删除系统关键角色；删除前检查是否存在关联用户。
+      x-permission: system:role:delete
+      responses:
+        "204":
+          description: 删除成功
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /roles/{id}/permissions:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    get:
+      tags: [Roles]
+      operationId: getRolePermissions
+      summary: 读取角色已分配权限编码
+      x-permission: system:role:list
+      responses:
+        "200":
+          description: 角色权限列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RolePermissionsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Roles]
+      operationId: setRolePermissions
+      summary: 设置角色权限与数据范围
+      description: "`CUSTOM` 数据范围在第一版未实现时必须由后端明确拒绝，不得静默扩大权限。"
+      x-permission: system:role:assign-permission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetRolePermissionsRequest"
+      responses:
+        "200":
+          description: 设置成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RolePermissionsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /permissions:
+    get:
+      tags: [Permissions]
+      operationId: listPermissions
+      summary: 查询系统全部权限定义
+      x-permission: system:permission:list
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      responses:
+        "200":
+          description: 权限定义列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PermissionDefinition"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /menus:
+    get:
+      tags: [Menus]
+      operationId: listMenus
+      summary: 查询指定平台菜单配置
+      description: "管理端查询完整菜单树；排序固定按 `(sortOrder, menuCode)`。"
+      x-permission: system:menu:list
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/PlatformQueryRequired"
+      responses:
+        "200":
+          description: 菜单配置树
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuTreeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Menus]
+      operationId: createMenu
+      summary: 创建菜单节点
+      description: "`componentKey` 必须命中对应前端本地注册白名单，禁止下发可执行脚本或任意路径。"
+      x-permission: system:menu:create
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMenuRequest"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuNode"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /menus/sort:
+    put:
+      tags: [Menus]
+      operationId: sortMenus
+      summary: 批量调整菜单排序
+      x-permission: system:menu:sort
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchSortMenusRequest"
+      responses:
+        "200":
+          description: 排序更新成功，返回新 menuVersion
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [platform, menuVersion]
+                properties:
+                  platform:
+                    $ref: "#/components/schemas/MenuPlatform"
+                  menuVersion:
+                    type: integer
+                    format: int64
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /menus/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    put:
+      tags: [Menus]
+      operationId: updateMenu
+      summary: 修改菜单节点
+      x-permission: system:menu:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMenuRequest"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuNode"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Menus]
+      operationId: deleteMenu
+      summary: 删除菜单节点
+      x-permission: system:menu:delete
+      responses:
+        "204":
+          description: 删除成功
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /menus/{id}/status:
+    put:
+      tags: [Menus]
+      operationId: updateMenuStatus
+      summary: 启停或切换菜单可见性
+      x-permission: system:menu:update
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMenuStatusRequest"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuNode"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /business/dailies:
+    get:
+      tags: [BusinessDaily]
+      operationId: listDailies
+      summary: 日报列表
+      description: "自动应用数据范围过滤。排序白名单 `sortBy`: `businessDate`, `status`, `updatedAt`, `createdAt`。"
+      x-permission: business:daily:list
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/StoreIdQuery"
+        - $ref: "#/components/parameters/DateFromQuery"
+        - $ref: "#/components/parameters/DateToQuery"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/DailyStatus"
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [businessDate, status, updatedAt, createdAt]
+            default: businessDate
+        - $ref: "#/components/parameters/SortOrder"
+      responses:
+        "200":
+          description: 分页日报列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageResponseMeta"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/DailySummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [BusinessDaily]
+      operationId: createDailyDraft
+      summary: 创建日报草稿
+      description: "同一 `(storeId, businessDate)` 存在唯一约束，重复创建返回 409 Conflict。"
+      x-permission: business:daily:create
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDailyRequest"
+      responses:
+        "201":
+          description: 草稿创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /business/dailies/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    get:
+      tags: [BusinessDaily]
+      operationId: getDailyDetail
+      summary: 日报详情
+      x-permission: business:daily:list
+      responses:
+        "200":
+          description: 日报详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [BusinessDaily]
+      operationId: updateDaily
+      summary: 修改草稿或已驳回日报
+      description: |
+        仅允许 `DRAFT` 与 `REJECTED` 状态编辑，且必须携带 `expectedVersion`（乐观锁）。
+        禁止通过普通 PUT 直接修改 `status`；`PENDING_REVIEW`、`APPROVED`、`LOCKED` 一律拒绝。
+      x-permission: business:daily:update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDailyRequest"
+      responses:
+        "200":
+          description: 修改成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /business/dailies/{id}/submit:
+    post:
+      tags: [BusinessDaily]
+      operationId: submitDaily
+      summary: 提交日报进入待审核
+      x-permission: business:daily:submit
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailyTransitionRequest"
+      responses:
+        "200":
+          description: 提交成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /business/dailies/{id}/withdraw:
+    post:
+      tags: [BusinessDaily]
+      operationId: withdrawDaily
+      summary: 撤回待审核日报为草稿
+      x-permission: business:daily:withdraw
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailyTransitionRequest"
+      responses:
+        "200":
+          description: 撤回成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /business/dailies/{id}/approve:
+    post:
+      tags: [BusinessDaily]
+      operationId: approveDaily
+      summary: 审核通过日报
+      description: 禁止员工审核自己创建或提交的日报；需通过乐观锁与数据范围校验。
+      x-permission: business:daily:approve
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailyTransitionRequest"
+      responses:
+        "200":
+          description: 审核通过
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /business/dailies/{id}/reject:
+    post:
+      tags: [BusinessDaily]
+      operationId: rejectDaily
+      summary: 驳回日报
+      description: 禁止员工驳回自己创建或提交的日报；`reviewComment` 必填且去除空白后不能为空。
+      x-permission: business:daily:reject
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectDailyRequest"
+      responses:
+        "200":
+          description: 已驳回
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /business/dailies/{id}/corrections:
+    post:
+      tags: [BusinessDaily]
+      operationId: requestDailyCorrection
+      summary: 对已审核日报发起更正申请
+      description: 仅 `APPROVED` 状态可发起；批准前不影响正式报表，批准后事务性应用并保留前后快照。
+      x-permission: business:daily:correct
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdjustmentRequest"
+      responses:
+        "201":
+          description: 更正申请已创建
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportAdjustment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /business/dailies/{id}/reviews:
+    get:
+      tags: [BusinessDaily]
+      operationId: listDailyReviews
+      summary: 查询日报审核与流转历史
+      x-permission: business:daily:list
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      responses:
+        "200":
+          description: 审核记录列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DailyReviewRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /imports:
+    post:
+      tags: [Imports]
+      operationId: uploadImportBatch
+      summary: 上传 Excel 并创建导入批次
+      description: |
+        默认仅接受 `.xlsx`，不执行宏、不信任未验证的公式缓存值；原件写入受控存储并计算 SHA-256。
+        `importType` 与 `sourceSystem` 的生产模板映射待 `TODO(NBS-010)` 取得真实导出样本后确定。
+      x-permission: business:excel:upload
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, storeId, importType, sourceSystem]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                storeId:
+                  type: string
+                  format: uuid
+                importType:
+                  type: string
+                  description: "TODO(NBS-010): 真实业务导入批次类型枚举待原始 Excel 确认"
+                sourceSystem:
+                  type: string
+                  description: "TODO(NBS-010): 上机计费系统 / 商品收银系统来源标识待样本确认"
+      responses:
+        "201":
+          description: 批次创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportBatchSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+    get:
+      tags: [Imports]
+      operationId: listImportBatches
+      summary: 导入批次列表
+      description: "排序白名单 `sortBy`: `createdAt`, `confirmedAt`, `status`。"
+      x-permission: business:excel:validate
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/StoreIdQuery"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ImportBatchStatus"
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, confirmedAt, status]
+            default: createdAt
+        - $ref: "#/components/parameters/SortOrder"
+      responses:
+        "200":
+          description: 分页批次列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageResponseMeta"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ImportBatchSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /imports/{id}:
+    get:
+      tags: [Imports]
+      operationId: getImportBatch
+      summary: 导入批次详情
+      x-permission: business:excel:validate
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      responses:
+        "200":
+          description: 批次详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportBatchSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /imports/{id}/validate:
+    post:
+      tags: [Imports]
+      operationId: validateImportBatch
+      summary: 触发解析、字段映射与冲突校验
+      x-permission: business:excel:validate
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      responses:
+        "200":
+          description: 校验完成后的批次状态
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportBatchSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /imports/{id}/preview:
+    get:
+      tags: [Imports]
+      operationId: previewImportBatch
+      summary: 预览导入行、校验错误与冲突对比
+      description: 冲突行展示原值、导入值与来源，不自动覆盖、不自动相加。
+      x-permission: business:excel:validate
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: 预览行分页结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageResponseMeta"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/ImportRowPreview"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /imports/{id}/confirm:
+    post:
+      tags: [Imports]
+      operationId: confirmImportBatch
+      summary: 授权确认导入并事务写入
+      description: 具备幂等控制；导入失败不得留下半批正式数据。
+      x-permission: business:excel:confirm
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmImportRequest"
+      responses:
+        "200":
+          description: 确认完成后的批次状态
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportBatchSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /imports/{id}/cancel:
+    post:
+      tags: [Imports]
+      operationId: cancelImportBatch
+      summary: 取消未确认的导入批次
+      x-permission: business:excel:confirm
+      parameters:
+        - $ref: "#/components/parameters/UuidPathId"
+        - $ref: "#/components/parameters/RequestIdHeader"
+      responses:
+        "200":
+          description: 已取消
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportBatchSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /exports/daily:
+    get:
+      tags: [Exports]
+      operationId: exportDailyReport
+      summary: 导出日报 Excel
+      description: 对以 `=`, `+`, `-`, `@` 开头的文本执行公式注入转义。仅包含正式有效数据。
+      x-permission: business:excel:export
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/StoreIdQuery"
+        - $ref: "#/components/parameters/DateFromQuery"
+        - $ref: "#/components/parameters/DateToQuery"
+      responses:
+        "200":
+          description: XLSX 文件流
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /exports/monthly:
+    get:
+      tags: [Exports]
+      operationId: exportMonthlyReport
+      summary: 导出月报 Excel
+      description: 对以 `=`, `+`, `-`, `@` 开头的文本执行公式注入转义。仅汇总正式有效数据。
+      x-permission: business:excel:export
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/StoreIdQuery"
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+            example: "2026-12"
+      responses:
+        "200":
+          description: XLSX 文件流
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /reports/overview:
+    get:
+      tags: [Reports]
+      operationId: getOverviewReport
+      summary: 经营总览
+      description: 仅汇总 `APPROVED`/`LOCKED`（且非未核实/被拒历史）记录。财务指标口径 `TODO(NBS-010)`。
+      x-permission: business:report:daily
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/StoreIdQuery"
+        - $ref: "#/components/parameters/DateFromQuery"
+        - $ref: "#/components/parameters/DateToQuery"
+      responses:
+        "200":
+          description: 经营总览数据
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OverviewReport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /reports/daily:
+    get:
+      tags: [Reports]
+      operationId: getDailyReport
+      summary: 日报汇总报表
+      description: "仅汇总正式有效数据。排序白名单 `sortBy`: `businessDate`。"
+      x-permission: business:report:daily
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/StoreIdQuery"
+        - $ref: "#/components/parameters/DateFromQuery"
+        - $ref: "#/components/parameters/DateToQuery"
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [businessDate]
+            default: businessDate
+        - $ref: "#/components/parameters/SortOrder"
+      responses:
+        "200":
+          description: 日报汇总分页列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/PageResponseMeta"
+                  - type: object
+                    required: [items]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/DailyReportSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /reports/monthly:
+    get:
+      tags: [Reports]
+      operationId: getMonthlyReport
+      summary: 月报汇总报表
+      description: 从已审核通过/已锁定日报汇总。指标口径与公式 `TODO(NBS-010)`。
+      x-permission: business:report:monthly
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/StoreIdQuery"
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+            example: "2026-12"
+      responses:
+        "200":
+          description: 月报数据
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyReportSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /reports/trends:
+    get:
+      tags: [Reports]
+      operationId: getTrendsReport
+      summary: 经营趋势
+      description: 仅统计正式有效数据。趋势指标口径 `TODO(NBS-010)`。
+      x-permission: business:report:monthly
+      parameters:
+        - $ref: "#/components/parameters/RequestIdHeader"
+        - $ref: "#/components/parameters/StoreIdQuery"
+        - $ref: "#/components/parameters/DateFromQuery"
+        - $ref: "#/components/parameters/DateToQuery"
+      responses:
+        "200":
+          description: 趋势序列
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TrendPoint"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  headers:
+    RequestId:
+      description: 全链路请求追踪 ID
+      schema:
+        type: string
+        maxLength: 128
+
+  parameters:
+    RequestIdHeader:
+      name: x-request-id
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+      description: 可选外部请求追踪 ID，服务端原样回传或自动生成 UUID
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 128
+      description: 可选写操作幂等键
+    UuidPathId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SortOrder:
+      name: sortOrder
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: desc
+    StoreIdQuery:
+      name: storeId
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    DateFromQuery:
+      name: dateFrom
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date
+    DateToQuery:
+      name: dateTo
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date
+    PlatformQueryRequired:
+      name: platform
+      in: query
+      required: true
+      schema:
+        $ref: "#/components/schemas/MenuPlatform"
+
+  responses:
+    BadRequest:
+      description: 请求参数或业务规则校验失败
+      headers:
+        x-request-id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    Unauthorized:
+      description: 未认证或会话无效
+      headers:
+        x-request-id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    Forbidden:
+      description: 无权执行此操作（权限不足、超出数据范围、账户已禁用/锁定或禁止自审）
+      headers:
+        x-request-id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+          example:
+            code: FORBIDDEN
+            message: 无权执行此操作
+            requestId: req-123456
+    NotFound:
+      description: 资源不存在
+      headers:
+        x-request-id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    Conflict:
+      description: 状态冲突、唯一约束冲突或乐观锁版本冲突
+      headers:
+        x-request-id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    PayloadTooLarge:
+      description: 上传文件超过允许大小限制
+      headers:
+        x-request-id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    TooManyRequests:
+      description: 请求过于频繁（如登录失败限速）
+      headers:
+        x-request-id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: FORBIDDEN
+        message:
+          type: string
+          example: 无权执行此操作
+        requestId:
+          type: string
+          nullable: true
+          example: req-123456
+
+    HealthResponse:
+      type: object
+      required: [status, service]
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: api-server
+
+    PageResponseMeta:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+
+    DecimalAmount:
+      type: string
+      pattern: "^-?\\d+(\\.\\d{1,2})?$"
+      example: "520.00"
+      description: 金额十进制字符串（禁止使用浮点数传输）
+
+    UserStatus:
+      type: string
+      enum: [ACTIVE, DISABLED, LOCKED]
+
+    DataScope:
+      type: string
+      enum: [ALL, STORE, SELF, CUSTOM]
+      description: "`CUSTOM` 未实现时服务端必须明确拒绝，不得静默扩大权限。"
+
+    MenuPlatform:
+      type: string
+      enum: [ADMIN, MINIAPP]
+
+    MenuType:
+      type: string
+      enum: [DIRECTORY, MENU, PAGE, ACTION]
+
+    DailyStatus:
+      type: string
+      enum: [DRAFT, PENDING_REVIEW, REJECTED, APPROVED, LOCKED]
+
+    ReviewAction:
+      type: string
+      enum: [SUBMIT, APPROVE, REJECT, WITHDRAW, LOCK, UNLOCK]
+
+    DailySourceType:
+      type: string
+      enum: [MINI_PROGRAM, EXCEL_IMPORT, ADMIN_WEB, SYSTEM_CALCULATION]
+
+    AdjustmentStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+
+    HistoricalVerificationStatus:
+      type: string
+      enum: [NOT_HISTORICAL, PENDING_VERIFICATION, VERIFIED, REJECTED]
+
+    ImportBatchStatus:
+      type: string
+      enum:
+        - UPLOADED
+        - PARSING
+        - VALIDATED
+        - HAS_ERRORS
+        - HAS_CONFLICTS
+        - READY_TO_CONFIRM
+        - CONFIRMED
+        - CANCELLED
+        - FAILED
+
+    ImportMode:
+      type: string
+      enum: [INSERT_ONLY, UPDATE_NON_CONFLICT, RECONCILE_ONLY]
+
+    PasswordLoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 50
+        password:
+          type: string
+          format: password
+          minLength: 1
+
+    WechatLoginRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          description: 小程序端 `wx.login` 返回的临时登录凭证
+
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+
+    LogoutRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+
+    AuthTokenResponse:
+      type: object
+      required: [accessToken, refreshToken, tokenType, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access Token 有效秒数
+        user:
+          $ref: "#/components/schemas/UserSummary"
+
+    UserSummary:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+        realName:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/UserStatus"
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    UserDetail:
+      allOf:
+        - $ref: "#/components/schemas/UserSummary"
+        - type: object
+          required: [roles]
+          properties:
+            roles:
+              type: array
+              items:
+                $ref: "#/components/schemas/RoleSummary"
+
+    UserPermissionsResponse:
+      type: object
+      required: [permissionVersion, permissions]
+      properties:
+        permissionVersion:
+          type: integer
+          format: int64
+        permissions:
+          type: array
+          items:
+            type: string
+            pattern: "^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$"
+
+    CreateUserRequest:
+      type: object
+      required: [username, realName]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+        password:
+          type: string
+          format: password
+        realName:
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          type: string
+          maxLength: 30
+        roleIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        realName:
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          type: string
+          maxLength: 30
+
+    UpdateUserStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ACTIVE, DISABLED]
+
+    AssignUserRolesRequest:
+      type: object
+      required: [roleIds]
+      properties:
+        roleIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    RoleSummary:
+      type: object
+      required: [id, roleCode, roleName, isSystem, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        roleCode:
+          type: string
+          example: STORE_MANAGER
+        roleName:
+          type: string
+          example: 店长
+        description:
+          type: string
+          nullable: true
+        isSystem:
+          type: boolean
+        status:
+          type: string
+          enum: [ACTIVE, DISABLED]
+
+    CreateRoleRequest:
+      type: object
+      required: [roleCode, roleName]
+      properties:
+        roleCode:
+          type: string
+          minLength: 2
+          maxLength: 64
+        roleName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+
+    UpdateRoleRequest:
+      type: object
+      properties:
+        roleName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+
+    RoleDataScopeConfig:
+      type: object
+      required: [resourceCode, scopeType]
+      properties:
+        resourceCode:
+          type: string
+          example: business:daily
+        scopeType:
+          $ref: "#/components/schemas/DataScope"
+
+    RolePermissionsResponse:
+      type: object
+      required: [roleId, permissionCodes, dataScopes]
+      properties:
+        roleId:
+          type: string
+          format: uuid
+        permissionCodes:
+          type: array
+          items:
+            type: string
+        dataScopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleDataScopeConfig"
+
+    SetRolePermissionsRequest:
+      type: object
+      required: [permissionCodes]
+      properties:
+        permissionCodes:
+          type: array
+          items:
+            type: string
+        dataScopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleDataScopeConfig"
+
+    PermissionDefinition:
+      type: object
+      required: [id, permissionCode, permissionName, permissionType]
+      properties:
+        id:
+          type: string
+          format: uuid
+        permissionCode:
+          type: string
+          example: business:daily:approve
+        permissionName:
+          type: string
+        permissionType:
+          type: string
+          enum: [API, BUTTON, PAGE, DATA]
+        description:
+          type: string
+          nullable: true
+
+    MenuNode:
+      type: object
+      required: [menuCode, menuName, menuType, sortOrder, isTab, children]
+      properties:
+        id:
+          type: string
+          format: uuid
+        menuCode:
+          type: string
+          example: mini.home
+        menuName:
+          type: string
+          example: 首页
+        menuType:
+          $ref: "#/components/schemas/MenuType"
+        routePath:
+          type: string
+          nullable: true
+        componentKey:
+          type: string
+          nullable: true
+          example: mini.home
+        icon:
+          type: string
+          nullable: true
+        permissionCode:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+        isTab:
+          type: boolean
+        tabOrder:
+          type: integer
+          nullable: true
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuNode"
+
+    MenuTreeResponse:
+      type: object
+      required: [platform, menuVersion, items]
+      properties:
+        platform:
+          $ref: "#/components/schemas/MenuPlatform"
+        menuVersion:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuNode"
+
+    CreateMenuRequest:
+      type: object
+      required: [platform, menuCode, menuName, menuType]
+      properties:
+        parentId:
+          type: string
+          format: uuid
+          nullable: true
+        platform:
+          $ref: "#/components/schemas/MenuPlatform"
+        menuCode:
+          type: string
+          maxLength: 100
+        menuName:
+          type: string
+          maxLength: 100
+        menuType:
+          $ref: "#/components/schemas/MenuType"
+        routePath:
+          type: string
+          maxLength: 255
+        componentKey:
+          type: string
+          maxLength: 100
+        icon:
+          type: string
+          maxLength: 100
+        permissionCode:
+          type: string
+          maxLength: 128
+          nullable: true
+        sortOrder:
+          type: integer
+          default: 0
+        visible:
+          type: boolean
+          default: true
+        enabled:
+          type: boolean
+          default: true
+        isTab:
+          type: boolean
+          default: false
+        tabOrder:
+          type: integer
+          nullable: true
+
+    UpdateMenuRequest:
+      type: object
+      properties:
+        parentId:
+          type: string
+          format: uuid
+          nullable: true
+        menuName:
+          type: string
+          maxLength: 100
+        routePath:
+          type: string
+          maxLength: 255
+        componentKey:
+          type: string
+          maxLength: 100
+        icon:
+          type: string
+          maxLength: 100
+        permissionCode:
+          type: string
+          maxLength: 128
+          nullable: true
+        sortOrder:
+          type: integer
+        isTab:
+          type: boolean
+        tabOrder:
+          type: integer
+          nullable: true
+
+    UpdateMenuStatusRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        visible:
+          type: boolean
+
+    BatchSortMenusRequest:
+      type: object
+      required: [platform, items]
+      properties:
+        platform:
+          $ref: "#/components/schemas/MenuPlatform"
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [id, sortOrder]
+            properties:
+              id:
+                type: string
+                format: uuid
+              parentId:
+                type: string
+                format: uuid
+                nullable: true
+              sortOrder:
+                type: integer
+              tabOrder:
+                type: integer
+                nullable: true
+
+    DailyRevenueItemInput:
+      type: object
+      description: "TODO(NBS-010): 收入分类编码字典及同分类是否允许多行规则待原始 Excel 确认。"
+      required: [categoryCode, amount, sourceType]
+      properties:
+        categoryCode:
+          type: string
+          description: "TODO(NBS-010): 具体业务分类枚举待确认"
+        amount:
+          $ref: "#/components/schemas/DecimalAmount"
+        sourceType:
+          $ref: "#/components/schemas/DailySourceType"
+        remark:
+          type: string
+          maxLength: 500
+
+    DailyRevenueItem:
+      allOf:
+        - $ref: "#/components/schemas/DailyRevenueItemInput"
+        - type: object
+          required: [id, categoryNameSnapshot]
+          properties:
+            id:
+              type: string
+              format: uuid
+            categoryNameSnapshot:
+              type: string
+            sourceImportRowId:
+              type: string
+              format: uuid
+              nullable: true
+
+    DailyMetrics:
+      type: object
+      description: |
+        基础字段来自设计基线第 4.6 节。
+        TODO(NBS-010): 其余扩展指标、空值/零值/退款处理及衍生计算指标公式必须待原始 Excel 确认后补充，禁止猜测。
+      properties:
+        onlineCount:
+          type: integer
+          minimum: 0
+          nullable: true
+        onlineDuration:
+          type: string
+          pattern: "^\\d+(\\.\\d{1,2})?$"
+          nullable: true
+          description: 十进制时长字符串
+        newMembers:
+          type: integer
+          minimum: 0
+          nullable: true
+        orderCount:
+          type: integer
+          minimum: 0
+          nullable: true
+        consumptionAmount:
+          $ref: "#/components/schemas/DecimalAmount"
+
+    DailySummary:
+      type: object
+      required: [id, storeId, businessDate, status, version, historicalVerificationStatus, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeId:
+          type: string
+          format: uuid
+        businessDate:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/DailyStatus"
+        version:
+          type: integer
+          minimum: 1
+        historicalVerificationStatus:
+          $ref: "#/components/schemas/HistoricalVerificationStatus"
+        createdBy:
+          type: string
+          format: uuid
+        submittedBy:
+          type: string
+          format: uuid
+          nullable: true
+        submittedAt:
+          type: string
+          format: date-time
+          nullable: true
+        approvedBy:
+          type: string
+          format: uuid
+          nullable: true
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lockedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DailyDetail:
+      allOf:
+        - $ref: "#/components/schemas/DailySummary"
+        - type: object
+          required: [revenueItems]
+          properties:
+            revenueItems:
+              type: array
+              items:
+                $ref: "#/components/schemas/DailyRevenueItem"
+            metrics:
+              $ref: "#/components/schemas/DailyMetrics"
+
+    CreateDailyRequest:
+      type: object
+      required: [storeId, businessDate, revenueItems]
+      properties:
+        storeId:
+          type: string
+          format: uuid
+        businessDate:
+          type: string
+          format: date
+        revenueItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyRevenueItemInput"
+        metrics:
+          $ref: "#/components/schemas/DailyMetrics"
+
+    UpdateDailyRequest:
+      type: object
+      description: 禁止包含 `status` 字段；状态流转必须调用对应动作子接口。
+      required: [expectedVersion, revenueItems]
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+        revenueItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyRevenueItemInput"
+        metrics:
+          $ref: "#/components/schemas/DailyMetrics"
+
+    DailyTransitionRequest:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reviewComment:
+          type: string
+          maxLength: 500
+
+    RejectDailyRequest:
+      type: object
+      required: [expectedVersion, reviewComment]
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+        reviewComment:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 驳回原因必填且去除空白后不得为空
+
+    DailyReviewRecord:
+      type: object
+      required: [id, dailyId, action, reviewerId, fromStatus, toStatus, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        dailyId:
+          type: string
+          format: uuid
+        action:
+          $ref: "#/components/schemas/ReviewAction"
+        reviewerId:
+          type: string
+          format: uuid
+        reviewComment:
+          type: string
+          nullable: true
+        fromStatus:
+          $ref: "#/components/schemas/DailyStatus"
+        toStatus:
+          $ref: "#/components/schemas/DailyStatus"
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateAdjustmentRequest:
+      type: object
+      required: [reason, afterData]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        afterData:
+          type: object
+          description: "TODO(NBS-010): 更正目标结构随最终日报字段字典冻结。"
+
+    ReportAdjustment:
+      type: object
+      required: [id, dailyId, requestedBy, reason, beforeData, afterData, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        dailyId:
+          type: string
+          format: uuid
+        requestedBy:
+          type: string
+          format: uuid
+        approvedBy:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+        beforeData:
+          type: object
+        afterData:
+          type: object
+        status:
+          $ref: "#/components/schemas/AdjustmentStatus"
+        createdAt:
+          type: string
+          format: date-time
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ImportBatchSummary:
+      type: object
+      required: [id, fileName, fileHash, storeId, totalRows, validRows, errorRows, conflictRows, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        fileHash:
+          type: string
+          description: 原文件 SHA-256 哈希
+        importType:
+          type: string
+          description: "TODO(NBS-010)"
+        sourceSystem:
+          type: string
+          description: "TODO(NBS-010)"
+        storeId:
+          type: string
+          format: uuid
+        dateFrom:
+          type: string
+          format: date
+          nullable: true
+        dateTo:
+          type: string
+          format: date
+          nullable: true
+        totalRows:
+          type: integer
+          minimum: 0
+        validRows:
+          type: integer
+          minimum: 0
+        errorRows:
+          type: integer
+          minimum: 0
+        conflictRows:
+          type: integer
+          minimum: 0
+        status:
+          $ref: "#/components/schemas/ImportBatchStatus"
+        createdAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ImportRowPreview:
+      type: object
+      required: [id, sheetName, rowNumber, rawData, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sheetName:
+          type: string
+        rowNumber:
+          type: integer
+          minimum: 1
+        rawData:
+          type: object
+          description: "TODO(NBS-010): 真实源表格列名待样本确认"
+        normalizedData:
+          type: object
+          nullable: true
+          description: "TODO(NBS-010): 标准化目标字段映射待样本确认"
+        validationErrors:
+          type: array
+          items:
+            type: object
+            properties:
+              column:
+                type: string
+              message:
+                type: string
+        conflictData:
+          type: object
+          nullable: true
+          description: 冲突字段原值、导入值与来源对比快照
+        status:
+          type: string
+
+    ConfirmImportRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          $ref: "#/components/schemas/ImportMode"
+        reason:
+          type: string
+          maxLength: 500
+        resolutions:
+          type: array
+          description: 冲突行人工裁决结果
+          items:
+            type: object
+            required: [rowId, decision, reason]
+            properties:
+              rowId:
+                type: string
+                format: uuid
+              decision:
+                type: string
+                enum: [KEEP_EXISTING, USE_IMPORTED, SKIP]
+              reason:
+                type: string
+                minLength: 1
+                maxLength: 500
+
+    OverviewReport:
+      type: object
+      description: "TODO(NBS-010): 正式汇总指标与收入分类构成待原始 Excel 与公式字典确认，禁止猜测。"
+      required: [dateFrom, dateTo, includedDailyCount]
+      properties:
+        storeId:
+          type: string
+          format: uuid
+          nullable: true
+        dateFrom:
+          type: string
+          format: date
+        dateTo:
+          type: string
+          format: date
+        includedDailyCount:
+          type: integer
+          minimum: 0
+        metrics:
+          type: object
+          description: "TODO(NBS-010): 待确认计算口径的经营汇总字段容器"
+          additionalProperties: true
+
+    DailyReportSummary:
+      type: object
+      description: "TODO(NBS-010): 正式日报汇总字段与收入分类明细待原始 Excel 与公式字典确认。"
+      required: [dailyId, storeId, businessDate, status]
+      properties:
+        dailyId:
+          type: string
+          format: uuid
+        storeId:
+          type: string
+          format: uuid
+        businessDate:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/DailyStatus"
+        metrics:
+          type: object
+          description: "TODO(NBS-010): 待确认计算口径字段"
+          additionalProperties: true
+
+    MonthlyReportSummary:
+      type: object
+      description: "TODO(NBS-010): 正式月报汇总指标与公式口径待原始 Excel 与公式字典确认。"
+      required: [month, includedDailyCount]
+      properties:
+        storeId:
+          type: string
+          format: uuid
+          nullable: true
+        month:
+          type: string
+          pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+        includedDailyCount:
+          type: integer
+          minimum: 0
+        metrics:
+          type: object
+          description: "TODO(NBS-010): 待确认计算口径字段"
+          additionalProperties: true
+
+    TrendPoint:
+      type: object
+      description: "TODO(NBS-010): 趋势指标集合与计算规则待原始 Excel 与公式字典确认。"
+      required: [businessDate]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        metrics:
+          type: object
+          description: "TODO(NBS-010): 待确认计算口径字段"
+          additionalProperties: true

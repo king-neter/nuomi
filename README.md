@@ -4,9 +4,13 @@
 
 ## 当前进度
 
-- `NBS-001`（仓库和本地环境骨架）：目录结构、版本锁定、`.env.example`、Docker Compose（PostgreSQL 16 / Redis 7）、非超级用户初始化脚本已创建；已执行 `git init`（未创建 commit）。
-- `NBS-002`（Rust workspace / Axum 骨架）：16 个 crate 工作区、`common` 统一错误/RequestId、`app-core` 脱敏配置、`api-server` 健康检查端点与单元测试已创建，并通过 `cargo fmt --check` / `cargo clippy --workspace --all-targets --all-features -- -D warnings` / `cargo test --workspace`。
-- `NBS-004`（React 管理后台骨架）：`apps/admin-web` 已完成 Vite + React + TypeScript + Ant Design 骨架、静态组件白名单注册表、权限编码常量与统一 `/api/v1` API 客户端，并通过 `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build`。
+- `NBS-001`（仓库和本地环境骨架）：已完成目录结构、版本锁定、`.env.example`、`docker-compose.yml`、非超级用户初始化脚本，并在 `192.168.176.130` 上容器化运行 PostgreSQL 16 + Redis 7（原有 MySQL/原生 Redis 已卸载）。
+- `NBS-002`（Rust workspace / Axum 骨架）：16 个 crate 工作区、`common` 统一错误/RequestId、`app-core` 脱敏配置、`api-server` 健康检查端点与单元测试已通过。
+- `NBS-003`（PostgreSQL 迁移体系与幂等 Seed）：已完成 `0001`/`0002` 迁移（21 张表：20 张 P0 业务表 + `schema_migrations`）、`0001_seed_rbac_and_store.sql`、`scripts/db-migrate.{sh,ps1}` 与 [docs/database/README.md](./docs/database/README.md)，并在远端 `nbs-postgres` 上通过非超级用户 `nbs_dev` 两次幂等执行与约束违例测试。
+- `NBS-004`（React 管理后台骨架）：`apps/admin-web` 已通过 `pnpm lint` / `pnpm typecheck` / `pnpm test`（5/5） / `pnpm build`。
+- `NBS-005`（uni-app 微信小程序骨架）：`apps/miniapp`（Vue 3 + TS + Vite，不使用 Taro）已完成 8 个预注册页面、路由白名单、自定义 TabBar 与双端一致契约，通过 `typecheck` / `test`（11/11） / `build:mp-weixin`（`lint` 0 error / 28 style warning）。
+- `NBS-006 / 007 / 008 / 009 / 011`（真实认证、RBAC、双端动态菜单与乐活街店营业闭环）：已完成 SeaORM/Redis 接入、Argon2id + JWT 轮换撤销、审计日志、门店/日报/审核/更正/月报/总览真实 API、`business` 纯 Rust `Decimal` 统一计算引擎（含截图第 1 行、第 18 行负数 `-59.00` 精确对账）、PC 管理后台全套真实页面与 uni-app 小程序（H5 预览 + 微信小程序）全套营业录入/记录/审核/详情/月报页面。
+- 字段与公式口径：[docs/excel/NBS-010_字段与公式草案_乐活街店.md](./docs/excel/NBS-010_字段与公式草案_乐活街店.md)（已基于 `2026-02` 报表截图逐笔核验；当前数据库预置 4 天 100% 核验样本，其余日期待取得原 `.xlsx` 文件后导入校准）。
 - 外部依赖说明：容器化基础设施已部署在 `192.168.176.130`（`/opt/nbs-infra`，Docker `26.1.4` + Compose `v2.27.1`，运行 `nbs-postgres` `5432` 与 `nbs-redis` `6379`，密码存于远端 `/opt/nbs-infra/.env` 权限 `600`）；远端原有 MySQL `8.4.6` 与原生 Redis `7.4.5` 已彻底清理卸载，统一容器化。本机 Windows 已安装 `Rust 1.100.1`（`rustfmt`/`clippy`）+ `MSVC C++ Build Tools`，无需 WSL2 / Docker Desktop。
 
 ## 技术栈与锁定版本

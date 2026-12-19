@@ -2,19 +2,63 @@ use axum::Router;
 use axum::extract::Request;
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use http::HeaderValue;
+use http::header::{AUTHORIZATION, CONTENT_TYPE};
+use http::{HeaderName, HeaderValue, Method};
+use nbs_app_core::AppConfig;
 use nbs_common::RequestId;
 use nbs_common::request_id::request_id_header_name;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
+pub mod audit;
+pub mod bootstrap;
 pub mod routes;
+pub mod security;
+pub mod state;
 
-pub fn build_router() -> Router {
+use state::AppState;
+
+pub fn build_router(state: AppState) -> Router {
+    let cors = build_cors_layer(&state.config.cors_allowed_origins);
+
     Router::new()
         .route("/healthz", axum::routing::get(routes::health::health_check))
         .nest("/api/v1", routes::v1_router())
+        .with_state(state)
+        .layer(cors)
         .layer(middleware::from_fn(request_id_middleware))
         .layer(TraceLayer::new_for_http())
+}
+
+pub fn build_test_router() -> Router {
+    let state = AppState::new(
+        AppConfig::from_map(&std::collections::HashMap::new()).expect("default config"),
+        None,
+    );
+    build_router(state)
+}
+
+fn build_cors_layer(origins: &[String]) -> CorsLayer {
+    let parsed: Vec<HeaderValue> = origins
+        .iter()
+        .filter_map(|o| HeaderValue::from_str(o).ok())
+        .collect();
+
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(parsed))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([
+            AUTHORIZATION,
+            CONTENT_TYPE,
+            HeaderName::from_static("x-request-id"),
+        ])
+        .allow_credentials(true)
 }
 
 async fn request_id_middleware(mut req: Request, next: Next) -> Response {
@@ -46,7 +90,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_endpoint_returns_ok_and_request_id() {
-        let app = build_router();
+        let app = build_test_router();
         let req = HttpRequest::builder()
             .uri("/api/v1/health")
             .body(Body::empty())
@@ -66,7 +110,7 @@ mod tests {
 
     #[tokio::test]
     async fn propagates_valid_incoming_request_id() {
-        let app = build_router();
+        let app = build_test_router();
         let req = HttpRequest::builder()
             .uri("/healthz")
             .header("x-request-id", "trace-abc-123")

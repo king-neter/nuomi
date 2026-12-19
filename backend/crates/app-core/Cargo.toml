@@ -7,4 +7,6 @@ publish.workspace = true
 
 [dependencies]
 dotenvy.workspace = true
+redis.workspace = true
+sea-orm.workspace = true
 thiserror.workspace = true

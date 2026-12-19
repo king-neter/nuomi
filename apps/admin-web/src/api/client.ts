@@ -20,6 +20,29 @@ export class ApiError extends Error {
 
 export const API_PREFIX = '/api/v1';
 
+export interface ApiRequestOptions extends RequestInit {
+  /** 跳过自动注入 Authorization 请求头（如登录、刷新、健康检查） */
+  skipAuth?: boolean;
+  /** 跳过 401 自动 refresh 重试 */
+  skipAuthRefresh?: boolean;
+}
+
+export interface ApiAuthHandlers {
+  getAccessToken: () => string | null;
+  refreshAccessToken: () => Promise<string | null>;
+  onAuthFailed: () => void;
+}
+
+let authHandlers: ApiAuthHandlers | null = null;
+let inFlightRefresh: Promise<string | null> | null = null;
+
+export function configureApiAuth(handlers: ApiAuthHandlers | null): void {
+  authHandlers = handlers;
+  if (!handlers) {
+    inFlightRefresh = null;
+  }
+}
+
 export function buildApiUrl(path: string): string {
   if (path.startsWith(API_PREFIX)) {
     return path;
@@ -27,11 +50,65 @@ export function buildApiUrl(path: string): string {
   return `${API_PREFIX}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
-export async function apiRequest<T>(
+function shouldAttemptRefresh(
+  normalizedUrl: string,
+  options: ApiRequestOptions,
+  isRetry: boolean,
+): boolean {
+  if (isRetry || options.skipAuthRefresh || options.skipAuth || !authHandlers) {
+    return false;
+  }
+  return (
+    !normalizedUrl.startsWith(`${API_PREFIX}/auth/login`) &&
+    !normalizedUrl.startsWith(`${API_PREFIX}/auth/refresh`)
+  );
+}
+
+async function runSingleRefresh(handlers: ApiAuthHandlers): Promise<string | null> {
+  if (!inFlightRefresh) {
+    inFlightRefresh = Promise.resolve()
+      .then(() => handlers.refreshAccessToken())
+      .catch(() => null)
+      .finally(() => {
+        inFlightRefresh = null;
+      });
+  }
+  return inFlightRefresh;
+}
+
+async function parseErrorResponse(response: Response): Promise<ApiError> {
+  let errorBody: ApiErrorBody = {
+    code: 'HTTP_ERROR',
+    message: `请求失败（HTTP ${response.status}）`,
+    requestId: response.headers.get('x-request-id') ?? undefined,
+  };
+
+  try {
+    const parsed = (await response.json()) as Partial<ApiErrorBody>;
+    if (parsed && typeof parsed.code === 'string' && typeof parsed.message === 'string') {
+      errorBody = {
+        code: parsed.code,
+        message: parsed.message,
+        requestId: parsed.requestId ?? errorBody.requestId,
+      };
+    }
+  } catch {
+    // 响应体不是 JSON 时保留 HTTP 状态与 requestId
+  }
+
+  return new ApiError(response.status, errorBody);
+}
+
+async function executeRequest<T>(
   path: string,
-  init: RequestInit = {},
+  options: ApiRequestOptions,
+  isRetry: boolean,
+  overrideToken?: string,
 ): Promise<T> {
+  const { skipAuth = false, skipAuthRefresh = false, ...init } = options;
+  const normalizedUrl = buildApiUrl(path);
   const headers = new Headers(init.headers);
+
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
   }
@@ -39,33 +116,32 @@ export async function apiRequest<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(buildApiUrl(path), {
+  if (!skipAuth) {
+    const token = overrideToken ?? authHandlers?.getAccessToken() ?? null;
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+
+  const response = await fetch(normalizedUrl, {
     ...init,
     headers,
     credentials: 'include',
   });
 
-  if (!response.ok) {
-    let errorBody: ApiErrorBody = {
-      code: 'HTTP_ERROR',
-      message: `请求失败（HTTP ${response.status}）`,
-      requestId: response.headers.get('x-request-id') ?? undefined,
-    };
-
-    try {
-      const parsed = (await response.json()) as Partial<ApiErrorBody>;
-      if (parsed && typeof parsed.code === 'string' && typeof parsed.message === 'string') {
-        errorBody = {
-          code: parsed.code,
-          message: parsed.message,
-          requestId: parsed.requestId ?? errorBody.requestId,
-        };
+  if (response.status === 401 && shouldAttemptRefresh(normalizedUrl, { skipAuth, skipAuthRefresh }, isRetry)) {
+    const handlers = authHandlers;
+    if (handlers) {
+      const nextToken = await runSingleRefresh(handlers);
+      if (nextToken) {
+        return executeRequest<T>(path, options, true, nextToken);
       }
-    } catch {
-      // 响应体不是 JSON 时保留 HTTP 状态与 requestId
+      handlers.onAuthFailed();
     }
+  }
 
-    throw new ApiError(response.status, errorBody);
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
   }
 
   if (response.status === 204) {
@@ -73,4 +149,11 @@ export async function apiRequest<T>(
   }
 
   return (await response.json()) as T;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<T> {
+  return executeRequest<T>(path, options, false);
 }

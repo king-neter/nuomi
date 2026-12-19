@@ -1,0 +1,19 @@
+{
+  "name": "糯米经营管理系统",
+  "appid": "",
+  "description": "NBS 糯米经营管理系统微信小程序骨架（uni-app + Vue 3 + TypeScript）",
+  "versionName": "0.1.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "mp-weixin": {
+    "appid": "",
+    "setting": {
+      "urlCheck": true,
+      "es6": true,
+      "postcss": true,
+      "minified": true
+    },
+    "usingComponents": true
+  },
+  "vueVersion": "3"
+}
