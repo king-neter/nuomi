@@ -1,0 +1,43 @@
+# Environment & secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Node / pnpm
+node_modules/
+.pnpm-store/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# uni-app build outputs
+apps/miniapp/unpackage/
+apps/miniapp/dist/
+
+# Rust
+backend/target/
+**/target/
+
+# Local uploaded files & runtime data
+storage/
+!storage/.gitkeep
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Backup dumps
+deploy/backup/*.sql
+deploy/backup/*.dump
+deploy/backup/*.gz
+deploy/backup/*.tar
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
