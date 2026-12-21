@@ -15,6 +15,7 @@ import {
   SettingOutlined,
   ShopOutlined,
   TeamOutlined,
+  UploadOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 
@@ -43,6 +44,7 @@ const ICON_MAP: Readonly<Record<string, () => ReactNode>> = Object.freeze({
   appstore: () => <AppstoreOutlined />,
   database: () => <DatabaseOutlined />,
   shop: () => <ShopOutlined />,
+  upload: () => <UploadOutlined />,
 });
 
 export const SUPPORTED_MENU_ICON_KEYS = Object.freeze(Object.keys(ICON_MAP));

@@ -1,4 +1,5 @@
 use nbs_app_core::{AppConfig, AppInfra};
+use nbs_common::AppError;
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -17,6 +18,13 @@ impl AppState {
 
     pub fn db(&self) -> Option<&sea_orm::DatabaseConnection> {
         self.infra.as_ref().map(|i| &i.db)
+    }
+
+    pub fn require_db(
+        &self,
+        request_id: Option<String>,
+    ) -> Result<&sea_orm::DatabaseConnection, AppError> {
+        self.db().ok_or(AppError::Internal { request_id })
     }
 
     pub fn redis(&self) -> Option<redis::aio::ConnectionManager> {

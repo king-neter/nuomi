@@ -1,46 +1,22 @@
-use argon2::Argon2;
-use argon2::password_hash::rand_core::OsRng;
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use axum::extract::FromRequestParts;
 use chrono::{DateTime, Utc};
 use http::header::AUTHORIZATION;
 use http::request::Parts;
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 use nbs_app_core::AppConfig;
+use nbs_app_core::entities::{permissions, role_permissions, roles, user_roles, users};
 use nbs_auth::domain::{UserStatus, ensure_session_active};
 use nbs_common::{AppError, RequestId};
 use nbs_rbac::domain::validate_permission_code;
 use redis::AsyncCommands;
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement, Value};
+use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
 use crate::state::AppState;
 
-pub fn hash_password(password: &str) -> Result<String, AppError> {
-    let salt = SaltString::generate(&mut OsRng);
-    Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
-        .map(|h| h.to_string())
-        .map_err(|_| AppError::Internal { request_id: None })
-}
-
-pub fn verify_password(password: &str, password_hash: &str) -> bool {
-    let Ok(parsed) = PasswordHash::new(password_hash) else {
-        return false;
-    };
-    Argon2::default()
-        .verify_password(password.as_bytes(), &parsed)
-        .is_ok()
-}
-
-pub fn sha256_hex(input: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(input.as_bytes());
-    hex::encode(hasher.finalize())
-}
+pub use nbs_app_core::password::{hash_password, verify_password};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TokenClaims {
@@ -75,18 +51,14 @@ pub fn issue_token_pair(
         .ok_or(AppError::Internal { request_id: None })?;
 
     let now = Utc::now().timestamp() as usize;
-    let access_exp = now + config.jwt_access_ttl_seconds as usize;
-    let refresh_exp = now + config.jwt_refresh_ttl_seconds as usize;
-
     let access_claims = TokenClaims {
         sub: user_id.to_string(),
         jti: Uuid::new_v4().to_string(),
         typ: "access".to_owned(),
         pv: permission_version,
         iat: now,
-        exp: access_exp,
+        exp: now + config.jwt_access_ttl_seconds as usize,
     };
-
     let refresh_jti = Uuid::new_v4().to_string();
     let refresh_claims = TokenClaims {
         sub: user_id.to_string(),
@@ -94,7 +66,7 @@ pub fn issue_token_pair(
         typ: "refresh".to_owned(),
         pv: permission_version,
         iat: now,
-        exp: refresh_exp,
+        exp: now + config.jwt_refresh_ttl_seconds as usize,
     };
 
     let header = Header::new(Algorithm::HS256);
@@ -104,7 +76,6 @@ pub fn issue_token_pair(
         &EncodingKey::from_secret(access_secret.as_bytes()),
     )
     .map_err(|_| AppError::Internal { request_id: None })?;
-
     let refresh_token = encode(
         &header,
         &refresh_claims,
@@ -137,7 +108,6 @@ pub fn decode_token(
         message: "登录凭证无效或已过期".to_owned(),
         request_id: request_id.clone(),
     })?;
-
     if data.claims.typ != expected_type {
         return Err(AppError::Unauthorized {
             message: "凭证类型不匹配".to_owned(),
@@ -162,10 +132,7 @@ pub struct AuthUser {
 
 impl AuthUser {
     pub fn has_permission(&self, code: &str) -> bool {
-        if validate_permission_code(code).is_err() {
-            return false;
-        }
-        self.permissions.contains(code)
+        validate_permission_code(code).is_ok() && self.permissions.contains(code)
     }
 
     pub fn require_permission(&self, code: &str) -> Result<(), AppError> {
@@ -201,49 +168,21 @@ pub async fn load_auth_user_from_db(
     user_id: Uuid,
     request_id: Option<String>,
 ) -> Result<(AuthUser, Option<DateTime<Utc>>), AppError> {
-    let user_row = db
-        .query_one(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "SELECT id, username, real_name, phone, status, permission_version, last_login_at \
-             FROM users WHERE id = $1",
-            vec![Value::Uuid(Some(Box::new(user_id)))],
-        ))
+    let user = users::Entity::find_by_id(user_id)
+        .one(db)
         .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "failed to load user");
-            AppError::Internal {
-                request_id: request_id.clone(),
-            }
+        .map_err(|_| AppError::Internal {
+            request_id: request_id.clone(),
         })?
         .ok_or_else(|| AppError::Unauthorized {
             message: "用户不存在或已失效".to_owned(),
             request_id: request_id.clone(),
         })?;
 
-    let status_raw: String = user_row
-        .try_get("", "status")
-        .map_err(|_| AppError::Internal {
-            request_id: request_id.clone(),
-        })?;
-    let status = parse_user_status(&status_raw);
+    let status = parse_user_status(&user.status);
     ensure_session_active(status).map_err(|err| err.to_app_error(request_id.clone()))?;
 
-    let permission_version: i32 =
-        user_row
-            .try_get("", "permission_version")
-            .map_err(|_| AppError::Internal {
-                request_id: request_id.clone(),
-            })?;
-
-    let username: String = user_row
-        .try_get("", "username")
-        .unwrap_or_else(|_| String::new());
-    let real_name: Option<String> = user_row.try_get("", "real_name").ok().flatten();
-    let phone: Option<String> = user_row.try_get("", "phone").ok().flatten();
-    let last_login_at: Option<DateTime<Utc>> = user_row.try_get("", "last_login_at").ok().flatten();
-
-    // 尝试读取 Redis 权限缓存（故障回源 DB，绝不默认放行）
-    let cache_key = format!("authz:user:{user_id}:v:{permission_version}");
+    let cache_key = format!("authz:user:{user_id}:v:{}", user.permission_version);
     let cached_perms: Option<Vec<String>> = if let Some(mut conn) = redis.clone() {
         let raw: Option<String> = conn.get(&cache_key).await.ok().flatten();
         raw.and_then(|s| serde_json::from_str::<Vec<String>>(&s).ok())
@@ -251,36 +190,54 @@ pub async fn load_auth_user_from_db(
         None
     };
 
+    let ur_binds = user_roles::Entity::find()
+        .filter(user_roles::Column::UserId.eq(user_id))
+        .all(db)
+        .await
+        .map_err(|_| AppError::Internal {
+            request_id: request_id.clone(),
+        })?;
+    let role_ids: Vec<Uuid> = ur_binds.into_iter().map(|b| b.role_id).collect();
+    let active_roles = if role_ids.is_empty() {
+        vec![]
+    } else {
+        roles::Entity::find()
+            .filter(roles::Column::Id.is_in(role_ids))
+            .filter(roles::Column::Status.eq("ACTIVE"))
+            .all(db)
+            .await
+            .map_err(|_| AppError::Internal {
+                request_id: request_id.clone(),
+            })?
+    };
+
     let permissions: BTreeSet<String> = if let Some(list) = cached_perms {
         list.into_iter().collect()
     } else {
-        let perm_rows = db
-            .query_all(Statement::from_sql_and_values(
-                DatabaseBackend::Postgres,
-                "SELECT DISTINCT p.permission_code \
-                 FROM user_roles ur \
-                 JOIN roles r ON r.id = ur.role_id AND r.status = 'ACTIVE' \
-                 JOIN role_permissions rp ON rp.role_id = r.id \
-                 JOIN permissions p ON p.id = rp.permission_id \
-                 WHERE ur.user_id = $1 \
-                 ORDER BY p.permission_code",
-                vec![Value::Uuid(Some(Box::new(user_id)))],
-            ))
-            .await
-            .map_err(|e| {
-                tracing::error!(error = %e, "failed to load permissions");
-                AppError::Internal {
-                    request_id: request_id.clone(),
-                }
-            })?;
-
+        let active_role_ids: Vec<Uuid> = active_roles.iter().map(|r| r.id).collect();
         let mut set = BTreeSet::new();
-        for row in perm_rows {
-            if let Ok(code) = row.try_get::<String>("", "permission_code") {
-                set.insert(code);
+        if !active_role_ids.is_empty() {
+            let rp_binds = role_permissions::Entity::find()
+                .filter(role_permissions::Column::RoleId.is_in(active_role_ids))
+                .all(db)
+                .await
+                .map_err(|_| AppError::Internal {
+                    request_id: request_id.clone(),
+                })?;
+            let perm_ids: Vec<Uuid> = rp_binds.into_iter().map(|b| b.permission_id).collect();
+            if !perm_ids.is_empty() {
+                let perms = permissions::Entity::find()
+                    .filter(permissions::Column::Id.is_in(perm_ids))
+                    .all(db)
+                    .await
+                    .map_err(|_| AppError::Internal {
+                        request_id: request_id.clone(),
+                    })?;
+                for p in perms {
+                    set.insert(p.permission_code);
+                }
             }
         }
-
         if let Some(mut conn) = redis
             && let Ok(json) = serde_json::to_string(&set.iter().collect::<Vec<_>>())
         {
@@ -289,40 +246,22 @@ pub async fn load_auth_user_from_db(
         set
     };
 
-    let role_rows = db
-        .query_all(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "SELECT r.role_code FROM user_roles ur \
-             JOIN roles r ON r.id = ur.role_id AND r.status = 'ACTIVE' \
-             WHERE ur.user_id = $1 ORDER BY r.role_code",
-            vec![Value::Uuid(Some(Box::new(user_id)))],
-        ))
-        .await
-        .map_err(|e| {
-            tracing::error!(error = %e, "failed to load roles");
-            AppError::Internal {
-                request_id: request_id.clone(),
-            }
-        })?;
-
-    let role_codes = role_rows
-        .into_iter()
-        .filter_map(|r| r.try_get::<String>("", "role_code").ok())
-        .collect();
+    let mut role_codes: Vec<String> = active_roles.into_iter().map(|r| r.role_code).collect();
+    role_codes.sort();
 
     Ok((
         AuthUser {
-            id: user_id,
-            username,
-            real_name,
-            phone,
+            id: user.id,
+            username: user.username,
+            real_name: user.real_name,
+            phone: user.phone,
             status,
-            permission_version,
+            permission_version: user.permission_version,
             permissions,
             role_codes,
             request_id,
         },
-        last_login_at,
+        user.last_login_at,
     ))
 }
 
@@ -337,7 +276,6 @@ impl FromRequestParts<AppState> for AuthUser {
             .extensions
             .get::<RequestId>()
             .map(|r| r.as_str().to_owned());
-
         let db = state.db().ok_or_else(|| AppError::Internal {
             request_id: req_id.clone(),
         })?;
@@ -349,7 +287,6 @@ impl FromRequestParts<AppState> for AuthUser {
                 .ok_or_else(|| AppError::Internal {
                     request_id: req_id.clone(),
                 })?;
-
         let auth_header = parts
             .headers
             .get(AUTHORIZATION)
@@ -358,7 +295,6 @@ impl FromRequestParts<AppState> for AuthUser {
                 message: "请先登录".to_owned(),
                 request_id: req_id.clone(),
             })?;
-
         let token = auth_header
             .strip_prefix("Bearer ")
             .or_else(|| auth_header.strip_prefix("bearer "))
@@ -368,14 +304,12 @@ impl FromRequestParts<AppState> for AuthUser {
                 message: "Authorization 头格式无效".to_owned(),
                 request_id: req_id.clone(),
             })?;
-
         let claims = decode_token(secret, token, "access", req_id.clone())?;
         let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized {
             message: "登录凭证无效".to_owned(),
             request_id: req_id.clone(),
         })?;
-
-        let (user, _) = load_auth_user_from_db(db, state.redis(), user_id, req_id.clone()).await?;
+        let (user, _) = load_auth_user_from_db(db, state.redis(), user_id, req_id).await?;
         Ok(user)
     }
 }
@@ -400,39 +334,4 @@ pub async fn consume_refresh_jti(
     let key = format!("auth:refresh:{jti}");
     let deleted: i64 = conn.del(&key).await.ok()?;
     Some(deleted > 0)
-}
-
-pub async fn bump_user_permission_version(
-    db: &DatabaseConnection,
-    user_id: Uuid,
-) -> Result<(), AppError> {
-    db.execute(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        "UPDATE users SET permission_version = permission_version + 1, updated_at = NOW() WHERE id = $1",
-        vec![Value::Uuid(Some(Box::new(user_id)))],
-    ))
-    .await
-    .map_err(|e| {
-        tracing::error!(error = %e, "failed to bump user permission_version");
-        AppError::Internal { request_id: None }
-    })?;
-    Ok(())
-}
-
-pub async fn bump_role_users_permission_version(
-    db: &DatabaseConnection,
-    role_id: Uuid,
-) -> Result<(), AppError> {
-    db.execute(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        "UPDATE users SET permission_version = permission_version + 1, updated_at = NOW() \
-         WHERE id IN (SELECT user_id FROM user_roles WHERE role_id = $1)",
-        vec![Value::Uuid(Some(Box::new(role_id)))],
-    ))
-    .await
-    .map_err(|e| {
-        tracing::error!(error = %e, "failed to bump role users permission_version");
-        AppError::Internal { request_id: None }
-    })?;
-    Ok(())
 }

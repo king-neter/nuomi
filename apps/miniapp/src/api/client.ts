@@ -56,15 +56,17 @@ function getHeaderCaseInsensitive(
   return undefined;
 }
 
+function readConfiguredBaseUrl(): string {
+  // 直接静态读取 import.meta.env.VITE_API_BASE_URL，避免 Vite 在 mp-weixin CJS 产物中注入 require("url")
+  const raw = import.meta.env.VITE_API_BASE_URL;
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
 function normalizeBaseUrl(baseUrl?: string): string {
   if (typeof baseUrl === 'string' && baseUrl.trim().length > 0) {
     return baseUrl.trim().replace(/\/+$/, '');
   }
-  const envBase =
-    typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL
-      ? import.meta.env.VITE_API_BASE_URL.trim()
-      : '';
-  return envBase.replace(/\/+$/, '');
+  return readConfiguredBaseUrl().replace(/\/+$/, '');
 }
 
 /**

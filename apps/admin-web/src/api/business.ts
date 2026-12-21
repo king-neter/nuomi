@@ -311,6 +311,69 @@ export function createDailyCorrection(
   );
 }
 
+export interface AdjustmentItemDto {
+  id: string;
+  dailyId: string;
+  businessDate: string | null;
+  requestedBy: string | null;
+  requestedByName: string | null;
+  approvedBy: string | null;
+  approvedByName: string | null;
+  reason: string;
+  beforeData: Record<string, unknown>;
+  afterData: Record<string, unknown>;
+  status: string;
+  createdAt: string;
+  approvedAt: string | null;
+}
+
+export interface AdjustmentListResponse {
+  items: AdjustmentItemDto[];
+}
+
+export function lockDaily(id: string, payload: DailyTransitionRequest): Promise<DailyRecordDto> {
+  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}/lock`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function unlockDaily(
+  id: string,
+  payload: RejectDailyRequest,
+): Promise<DailyRecordDto> {
+  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}/unlock`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchCorrections(status?: string): Promise<AdjustmentListResponse> {
+  const query = new URLSearchParams();
+  if (status) {
+    query.set('status', status);
+  }
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  return apiRequest<AdjustmentListResponse>(`/business/corrections${suffix}`);
+}
+
+export function approveCorrection(id: string): Promise<AdjustmentItemDto> {
+  return apiRequest<AdjustmentItemDto>(
+    `/business/corrections/${encodeURIComponent(id)}/approve`,
+    { method: 'POST' },
+  );
+}
+
+export function rejectCorrection(id: string, reason: string): Promise<AdjustmentItemDto> {
+  return apiRequest<AdjustmentItemDto>(
+    `/business/corrections/${encodeURIComponent(id)}/reject`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    },
+  );
+}
+
 export function fetchMonthlyReport(month: string): Promise<MonthlyReportResponse> {
   const query = new URLSearchParams({ month });
   return apiRequest<MonthlyReportResponse>(`/reports/monthly?${query.toString()}`);

@@ -2,7 +2,6 @@ use axum::Json;
 use axum::extract::State;
 use chrono::{DateTime, Utc};
 use redis::AsyncCommands;
-use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde::Serialize;
 
 use crate::state::AppState;
@@ -20,18 +19,10 @@ pub struct HealthResponse {
 pub async fn health_check(State(state): State<AppState>) -> Json<HealthResponse> {
     let database = match state.db() {
         None => "disabled",
-        Some(db) => {
-            match db
-                .execute(Statement::from_string(
-                    DatabaseBackend::Postgres,
-                    "SELECT 1".to_owned(),
-                ))
-                .await
-            {
-                Ok(_) => "ok",
-                Err(_) => "error",
-            }
-        }
+        Some(db) => match db.ping().await {
+            Ok(()) => "ok",
+            Err(_) => "error",
+        },
     };
 
     let redis_status = match state.redis() {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AuditsPage } from '../pages/AuditsPage';
 import { DailiesPage } from '../pages/DailiesPage';
 import { DashboardPage } from '../pages/DashboardPage';
+import { ImportsPage } from '../pages/ImportsPage';
 import { MenusPage } from '../pages/MenusPage';
 import { ReportsPage } from '../pages/ReportsPage';
 import { ReviewsPage } from '../pages/ReviewsPage';
@@ -16,6 +17,7 @@ describe('resolveAdminComponent', () => {
     expect(resolveAdminComponent('admin.dashboard')).toBe(DashboardPage);
     expect(resolveAdminComponent('admin.dailies')).toBe(DailiesPage);
     expect(resolveAdminComponent('admin.reviews')).toBe(ReviewsPage);
+    expect(resolveAdminComponent('admin.imports')).toBe(ImportsPage);
     expect(resolveAdminComponent('admin.reports')).toBe(ReportsPage);
     expect(resolveAdminComponent('admin.users')).toBe(UsersPage);
     expect(resolveAdminComponent('admin.roles')).toBe(RolesPage);
@@ -25,6 +27,7 @@ describe('resolveAdminComponent', () => {
       'admin.dashboard',
       'admin.dailies',
       'admin.reviews',
+      'admin.imports',
       'admin.reports',
       'admin.users',
       'admin.roles',

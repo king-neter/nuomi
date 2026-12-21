@@ -16,18 +16,24 @@ import {
   Form,
   Input,
   Modal,
+  Popconfirm,
   Segmented,
   Space,
   Table,
+  Tabs,
   Tag,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
+  approveCorrection,
   approveDaily,
+  fetchCorrections,
   fetchDailies,
   fetchDailyDetail,
+  rejectCorrection,
   rejectDaily,
+  type AdjustmentItemDto,
   type DailyRecordDto,
 } from '../api/business';
 import { DailyDetailContent } from '../components/DailyDetailContent';
@@ -65,7 +71,9 @@ export function ReviewsPage() {
 
   const canApprove = hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE);
   const canReject = hasPermission(PERMISSIONS.BUSINESS_DAILY_REJECT);
+  const canCorrect = hasPermission(PERMISSIONS.BUSINESS_DAILY_CORRECT);
 
+  const [activeTab, setActiveTab] = useState<'dailies' | 'corrections'>('dailies');
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
   const [statusFilter, setStatusFilter] = useState<string>('PENDING_REVIEW');
   const [items, setItems] = useState<DailyRecordDto[]>([]);
@@ -86,6 +94,77 @@ export function ReviewsPage() {
   const [rejectTarget, setRejectTarget] = useState<DailyRecordDto | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [rejectForm] = Form.useForm<RejectCommentForm>();
+
+  const [corrections, setCorrections] = useState<AdjustmentItemDto[]>([]);
+  const [correctionsLoading, setCorrectionsLoading] = useState(false);
+  const [correctionStatus, setCorrectionStatus] = useState<string>('PENDING');
+  const [rejectAdjTarget, setRejectAdjTarget] = useState<AdjustmentItemDto | null>(null);
+  const [rejectingAdj, setRejectingAdj] = useState(false);
+  const [rejectAdjForm] = Form.useForm<{ reason: string }>();
+
+  const loadCorrections = useCallback(async (status: string) => {
+    setCorrectionsLoading(true);
+    try {
+      const res = await fetchCorrections(status || undefined);
+      setCorrections(res.items);
+    } catch (err) {
+      message.error(getErrorMessage(err, '获取更正申请列表失败'));
+    } finally {
+      setCorrectionsLoading(false);
+    }
+  }, [message]);
+
+  useEffect(() => {
+    if (activeTab !== 'corrections') {
+      return;
+    }
+    let active = true;
+    fetchCorrections(correctionStatus || undefined)
+      .then((res) => {
+        if (active) {
+          setCorrections(res.items);
+        }
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          message.error(getErrorMessage(err, '获取更正申请列表失败'));
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, correctionStatus, message]);
+
+  const handleApproveCorrection = async (record: AdjustmentItemDto) => {
+    setActionError(null);
+    try {
+      await approveCorrection(record.id);
+      message.success(`更正申请（${record.businessDate ?? record.dailyId}）已审批通过并原子生效`);
+      await loadCorrections(correctionStatus);
+    } catch (err) {
+      showBackendError('更正审批通过失败', err);
+    }
+  };
+
+  const handleConfirmRejectCorrection = async () => {
+    if (!rejectAdjTarget) {
+      return;
+    }
+    const values = await rejectAdjForm.validateFields();
+    setRejectingAdj(true);
+    setActionError(null);
+    try {
+      await rejectCorrection(rejectAdjTarget.id, values.reason.trim());
+      message.success('更正申请已驳回');
+      setRejectAdjTarget(null);
+      await loadCorrections(correctionStatus);
+    } catch (err) {
+      setRejectAdjTarget(null);
+      showBackendError('更正审批驳回失败', err);
+    } finally {
+      setRejectingAdj(false);
+    }
+  };
 
   const loadQueue = useCallback(
     async (nextMonth: string, nextStatus: string, nextPage: number, nextPageSize: number) => {
@@ -438,39 +517,162 @@ export function ReviewsPage() {
         />
       )}
 
-      <Card>
-        <Table<DailyRecordDto>
-          rowKey="id"
-          columns={columns}
-          dataSource={items}
-          loading={loading}
-          scroll={{ x: 1460 }}
-          rowClassName={(record) => (getDailyAnomalies(record).length > 0 ? 'nbs-anomaly-row' : '')}
-          locale={{
-            emptyText: (
-              <Empty
-                description={
-                  statusFilter === 'PENDING_REVIEW'
-                    ? `${month} 当前无待审核日报`
-                    : `${month} 暂无符合条件的日报记录`
-                }
-              />
+      <Tabs
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as 'dailies' | 'corrections')}
+        items={[
+          {
+            key: 'dailies',
+            label: '日报审核队列',
+            children: (
+              <Card>
+                <Table<DailyRecordDto>
+                  rowKey="id"
+                  columns={columns}
+                  dataSource={items}
+                  loading={loading}
+                  scroll={{ x: 1460 }}
+                  rowClassName={(record) => (getDailyAnomalies(record).length > 0 ? 'nbs-anomaly-row' : '')}
+                  locale={{
+                    emptyText: (
+                      <Empty
+                        description={
+                          statusFilter === 'PENDING_REVIEW'
+                            ? `${month} 当前无待审核日报`
+                            : `${month} 暂无符合条件的日报记录`
+                        }
+                      />
+                    ),
+                  }}
+                  pagination={{
+                    current: page,
+                    pageSize,
+                    total,
+                    showSizeChanger: true,
+                    pageSizeOptions: [15, 31, 50],
+                    showTotal: (count) => `共 ${count} 条记录`,
+                    onChange: (nextPage, nextPageSize) => {
+                      setPage(nextPage);
+                      setPageSize(nextPageSize);
+                    },
+                  }}
+                />
+              </Card>
             ),
-          }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showSizeChanger: true,
-            pageSizeOptions: [15, 31, 50],
-            showTotal: (count) => `共 ${count} 条记录`,
-            onChange: (nextPage, nextPageSize) => {
-              setPage(nextPage);
-              setPageSize(nextPageSize);
-            },
-          }}
-        />
-      </Card>
+          },
+          {
+            key: 'corrections',
+            label: '更正申请审批',
+            children: (
+              <Card
+                extra={
+                  <Space>
+                    <Segmented
+                      value={correctionStatus}
+                      options={[
+                        { label: '待审批', value: 'PENDING' },
+                        { label: '已通过', value: 'APPROVED' },
+                        { label: '已驳回', value: 'REJECTED' },
+                        { label: '全部', value: '' },
+                      ]}
+                      onChange={(val) => setCorrectionStatus(String(val))}
+                    />
+                    <Button
+                      icon={<ReloadOutlined />}
+                      loading={correctionsLoading}
+                      onClick={() => void loadCorrections(correctionStatus)}
+                    >
+                      刷新
+                    </Button>
+                  </Space>
+                }
+              >
+                <Table<AdjustmentItemDto>
+                  rowKey="id"
+                  loading={correctionsLoading}
+                  dataSource={corrections}
+                  scroll={{ x: 960 }}
+                  locale={{ emptyText: <Empty description="暂无符合条件的更正申请" /> }}
+                  columns={[
+                    {
+                      title: '营业日期',
+                      dataIndex: 'businessDate',
+                      key: 'businessDate',
+                      width: 120,
+                      render: (v: string | null) => v || '-',
+                    },
+                    {
+                      title: '申请人',
+                      dataIndex: 'requestedByName',
+                      key: 'requestedByName',
+                      width: 130,
+                      render: (v: string | null, r) => v || r.requestedBy || '-',
+                    },
+                    {
+                      title: '更正原因',
+                      dataIndex: 'reason',
+                      key: 'reason',
+                      ellipsis: true,
+                    },
+                    {
+                      title: '状态',
+                      dataIndex: 'status',
+                      key: 'status',
+                      width: 100,
+                      render: (s: string) => {
+                        const color =
+                          s === 'APPROVED' ? 'success' : s === 'REJECTED' ? 'error' : 'processing';
+                        return <Tag color={color}>{s}</Tag>;
+                      },
+                    },
+                    {
+                      title: '申请时间',
+                      dataIndex: 'createdAt',
+                      key: 'createdAt',
+                      width: 170,
+                      render: (v: string) => formatDateTime(v),
+                    },
+                    {
+                      title: '操作',
+                      key: 'actions',
+                      width: 170,
+                      render: (_, r) =>
+                        r.status === 'PENDING' && canCorrect ? (
+                          <Space size={4}>
+                            <Popconfirm
+                              title="确认通过此更正申请？"
+                              description="将原子更新正式日报并重算后端指标，禁止自审。"
+                              onConfirm={() => void handleApproveCorrection(r)}
+                            >
+                              <Button type="link" size="small" style={{ color: '#389e0d' }}>
+                                通过
+                              </Button>
+                            </Popconfirm>
+                            <Button
+                              type="link"
+                              size="small"
+                              danger
+                              onClick={() => {
+                                setRejectAdjTarget(r);
+                                rejectAdjForm.resetFields();
+                              }}
+                            >
+                              驳回
+                            </Button>
+                          </Space>
+                        ) : (
+                          <Typography.Text type="secondary">
+                            {r.approvedByName || '-'}
+                          </Typography.Text>
+                        ),
+                    },
+                  ]}
+                />
+              </Card>
+            ),
+          },
+        ]}
+      />
 
       {/* 审核详情抽屉 */}
       <Drawer
@@ -569,6 +771,30 @@ export function ReviewsPage() {
               showCount
               placeholder="请明确指出需要修改的项目与原因，方便录入人修正后重新提交"
             />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`驳回更正申请 · ${rejectAdjTarget?.businessDate ?? ''}`}
+        open={Boolean(rejectAdjTarget)}
+        onCancel={() => setRejectAdjTarget(null)}
+        onOk={() => void handleConfirmRejectCorrection()}
+        okText="确认驳回"
+        okButtonProps={{ danger: true }}
+        confirmLoading={rejectingAdj}
+        destroyOnHidden
+      >
+        <Form<{ reason: string }> form={rejectAdjForm} layout="vertical">
+          <Form.Item
+            name="reason"
+            label="驳回原因"
+            rules={[
+              { required: true, message: '驳回时必须填写原因' },
+              { whitespace: true, message: '驳回原因不能为空白' },
+            ]}
+          >
+            <Input.TextArea rows={3} maxLength={500} showCount placeholder="请填写驳回原因" />
           </Form.Item>
         </Form>
       </Modal>

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  CopyOutlined,
   DeleteOutlined,
   EditOutlined,
   KeyOutlined,
+  MenuOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
+  TeamOutlined,
 } from '@ant-design/icons';
 import {
   Alert,
@@ -20,6 +23,7 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Select,
   Space,
   Spin,
   Table,
@@ -28,16 +32,25 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { fetchManageMenus } from '../api/menus';
 import {
+  copyRole,
   createRole,
   deleteRole,
   fetchPermissions,
+  fetchRoleDataScopes,
+  fetchRoleMenus,
   fetchRolePermissions,
   fetchRoles,
+  fetchRoleUsers,
   updateRole,
+  updateRoleDataScopes,
+  updateRoleMenus,
   updateRolePermissions,
+  type RoleDataScopeItem,
+  type RoleUserBrief,
 } from '../api/roles';
-import type { PermissionItem, RoleItem } from '../api/types';
+import type { MenuManageItem, PermissionItem, RoleItem } from '../api/types';
 import { PERMISSIONS } from '../permissions/registry';
 import { useAuth } from '../stores/authContext';
 import { formatScopeType, getErrorMessage } from '../utils/format';
@@ -93,6 +106,23 @@ export function RolesPage() {
   const [permLoading, setPermLoading] = useState(false);
   const [permSaving, setPermSaving] = useState(false);
   const [permError, setPermError] = useState<string | null>(null);
+  const [editingScopes, setEditingScopes] = useState<RoleDataScopeItem[]>([]);
+  const [scopeSaving, setScopeSaving] = useState(false);
+
+  const [copySourceRole, setCopySourceRole] = useState<RoleItem | null>(null);
+  const [copySubmitting, setCopySubmitting] = useState(false);
+  const [copyForm] = Form.useForm<RoleFormValues>();
+
+  const [usersDrawerRole, setUsersDrawerRole] = useState<RoleItem | null>(null);
+  const [roleUsers, setRoleUsers] = useState<RoleUserBrief[]>([]);
+  const [roleUsersLoading, setRoleUsersLoading] = useState(false);
+
+  const [menusDrawerRole, setMenusDrawerRole] = useState<RoleItem | null>(null);
+  const [adminMenus, setAdminMenus] = useState<MenuManageItem[]>([]);
+  const [miniappMenus, setMiniappMenus] = useState<MenuManageItem[]>([]);
+  const [checkedMenuIds, setCheckedMenuIds] = useState<string[]>([]);
+  const [menusLoading, setMenusLoading] = useState(false);
+  const [menusSaving, setMenusSaving] = useState(false);
 
   const loadRoles = useCallback(async () => {
     setLoading(true);
@@ -188,18 +218,122 @@ export function RolesPage() {
     setPermError(null);
     setPermLoading(true);
     try {
-      const [permListRes, rolePermRes] = await Promise.all([
+      const [permListRes, rolePermRes, scopeRes] = await Promise.all([
         allPermissions.length > 0
           ? Promise.resolve({ items: allPermissions })
           : fetchPermissions(),
         fetchRolePermissions(record.id),
+        fetchRoleDataScopes(record.id),
       ]);
       setAllPermissions(permListRes.items);
       setCheckedCodes(rolePermRes.permissionCodes);
+      setEditingScopes(scopeRes.dataScopes);
     } catch (err) {
       setPermError(getErrorMessage(err, '加载角色权限配置失败'));
     } finally {
       setPermLoading(false);
+    }
+  };
+
+  const openCopyModal = (record: RoleItem) => {
+    setCopySourceRole(record);
+    copyForm.setFieldsValue({
+      roleCode: `${record.roleCode}_COPY`,
+      roleName: `${record.roleName}（副本）`,
+      description: record.description ?? '',
+    });
+  };
+
+  const handleCopyRoleSubmit = async (values: RoleFormValues) => {
+    if (!copySourceRole) {
+      return;
+    }
+    setCopySubmitting(true);
+    try {
+      await copyRole(copySourceRole.id, {
+        roleCode: values.roleCode.trim().toUpperCase(),
+        roleName: values.roleName.trim(),
+        description: values.description?.trim() || null,
+      });
+      message.success('已复制角色及其权限、菜单与数据范围');
+      setCopySourceRole(null);
+      await loadRoles();
+    } catch (err) {
+      message.error(getErrorMessage(err, '复制角色失败'));
+    } finally {
+      setCopySubmitting(false);
+    }
+  };
+
+  const openUsersDrawer = async (record: RoleItem) => {
+    setUsersDrawerRole(record);
+    setRoleUsersLoading(true);
+    try {
+      const users = await fetchRoleUsers(record.id);
+      setRoleUsers(users);
+    } catch (err) {
+      message.error(getErrorMessage(err, '获取角色成员失败'));
+      setRoleUsers([]);
+    } finally {
+      setRoleUsersLoading(false);
+    }
+  };
+
+  const openMenusDrawer = async (record: RoleItem) => {
+    setMenusDrawerRole(record);
+    setMenusLoading(true);
+    try {
+      const [admRes, miniRes, roleMenusRes] = await Promise.all([
+        fetchManageMenus('ADMIN'),
+        fetchManageMenus('MINIAPP'),
+        fetchRoleMenus(record.id),
+      ]);
+      setAdminMenus(admRes.items);
+      setMiniappMenus(miniRes.items);
+      setCheckedMenuIds(roleMenusRes.menuIds);
+    } catch (err) {
+      message.error(getErrorMessage(err, '加载角色菜单配置失败'));
+    } finally {
+      setMenusLoading(false);
+    }
+  };
+
+  const handleSaveRoleMenus = async () => {
+    if (!menusDrawerRole) {
+      return;
+    }
+    setMenusSaving(true);
+    try {
+      await updateRoleMenus(menusDrawerRole.id, checkedMenuIds);
+      message.success('角色菜单可见性已保存');
+      setMenusDrawerRole(null);
+      await refreshAuthz().catch(() => undefined);
+    } catch (err) {
+      message.error(getErrorMessage(err, '保存角色菜单失败'));
+    } finally {
+      setMenusSaving(false);
+    }
+  };
+
+  const handleSaveDataScopes = async () => {
+    if (!permDrawerRole) {
+      return;
+    }
+    setScopeSaving(true);
+    try {
+      const cleaned = editingScopes
+        .map((s) => ({
+          resourceCode: s.resourceCode.trim().toLowerCase(),
+          scopeType: s.scopeType,
+        }))
+        .filter((s) => s.resourceCode.length > 0);
+      await updateRoleDataScopes(permDrawerRole.id, cleaned);
+      message.success('数据范围策略已更新');
+      await loadRoles();
+    } catch (err) {
+      message.error(getErrorMessage(err, '保存数据范围失败'));
+    } finally {
+      setScopeSaving(false);
     }
   };
 
@@ -347,18 +481,44 @@ export function RolesPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 230,
+      width: 390,
       fixed: 'right',
       render: (_, record) => (
-        <Space size={4}>
+        <Space size={2} wrap>
           <Button
             type="link"
             size="small"
             icon={<KeyOutlined />}
             onClick={() => void openPermissionDrawer(record)}
           >
-            {canAssignPerm ? '配置权限' : '查看权限'}
+            {canAssignPerm ? '权限/范围' : '查看权限'}
           </Button>
+          <Button
+            type="link"
+            size="small"
+            icon={<MenuOutlined />}
+            onClick={() => void openMenusDrawer(record)}
+          >
+            菜单
+          </Button>
+          <Button
+            type="link"
+            size="small"
+            icon={<TeamOutlined />}
+            onClick={() => void openUsersDrawer(record)}
+          >
+            成员
+          </Button>
+          {canCreate && (
+            <Button
+              type="link"
+              size="small"
+              icon={<CopyOutlined />}
+              onClick={() => openCopyModal(record)}
+            >
+              复制
+            </Button>
+          )}
           {canUpdate && (
             <Button
               type="link"
@@ -443,7 +603,7 @@ export function RolesPage() {
           columns={columns}
           dataSource={roles}
           loading={loading}
-          scroll={{ x: 1240 }}
+          scroll={{ x: 1400 }}
           pagination={false}
           locale={{ emptyText: <Empty description="暂无角色数据" /> }}
         />
@@ -525,13 +685,85 @@ export function RolesPage() {
         ) : (
           <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             {permDrawerRole && (
-              <Card size="small" title="数据范围策略（只读展示）">
-                {permDrawerRole.dataScopes.length > 0 ? (
-                  <Space size={[6, 6]} wrap>
-                    {permDrawerRole.dataScopes.map((scope) => (
-                      <Tag key={`${scope.resourceCode}-${scope.scopeType}`} color="cyan">
-                        {scope.resourceCode}：{formatScopeType(scope.scopeType)}
-                      </Tag>
+              <Card
+                size="small"
+                title="数据范围策略（不支持 CUSTOM）"
+                extra={
+                  canAssignPerm ? (
+                    <Space size={6}>
+                      <Button
+                        size="small"
+                        onClick={() =>
+                          setEditingScopes((prev) => [
+                            ...prev,
+                            { resourceCode: 'business_daily', scopeType: 'SELF' },
+                          ])
+                        }
+                      >
+                        新增规则
+                      </Button>
+                      <Button
+                        size="small"
+                        type="primary"
+                        loading={scopeSaving}
+                        onClick={() => void handleSaveDataScopes()}
+                      >
+                        保存范围
+                      </Button>
+                    </Space>
+                  ) : null
+                }
+              >
+                {editingScopes.length > 0 ? (
+                  <Space orientation="vertical" size={6} style={{ width: '100%' }}>
+                    {editingScopes.map((scope, idx) => (
+                      <Space key={idx} style={{ width: '100%' }}>
+                        <Input
+                          size="small"
+                          style={{ width: 180 }}
+                          placeholder="资源编码，如 business_daily"
+                          value={scope.resourceCode}
+                          disabled={!canAssignPerm}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setEditingScopes((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, resourceCode: val } : item,
+                              ),
+                            );
+                          }}
+                        />
+                        <Select
+                          size="small"
+                          style={{ width: 160 }}
+                          value={scope.scopeType}
+                          disabled={!canAssignPerm}
+                          options={[
+                            { value: 'SELF', label: '本人数据（SELF）' },
+                            { value: 'STORE', label: '本门店（STORE）' },
+                            { value: 'ALL', label: '全部数据（ALL）' },
+                          ]}
+                          onChange={(val) => {
+                            setEditingScopes((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, scopeType: val } : item,
+                              ),
+                            );
+                          }}
+                        />
+                        {canAssignPerm && (
+                          <Button
+                            size="small"
+                            danger
+                            type="text"
+                            onClick={() =>
+                              setEditingScopes((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                          >
+                            移除
+                          </Button>
+                        )}
+                      </Space>
                     ))}
                   </Space>
                 ) : (
@@ -631,6 +863,149 @@ export function RolesPage() {
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               保存后权限版本将立即更新，后端接口按最新授权矩阵实时校验。
             </Typography.Text>
+          </Space>
+        )}
+      </Drawer>
+
+      <Modal
+        title={copySourceRole ? `复制角色：${copySourceRole.roleName}` : '复制角色'}
+        open={Boolean(copySourceRole)}
+        onCancel={() => setCopySourceRole(null)}
+        onOk={() => copyForm.submit()}
+        confirmLoading={copySubmitting}
+        destroyOnHidden
+      >
+        <Form<RoleFormValues>
+          form={copyForm}
+          layout="vertical"
+          onFinish={(values) => void handleCopyRoleSubmit(values)}
+        >
+          <Form.Item
+            label="新角色编码"
+            name="roleCode"
+            rules={[
+              { required: true, whitespace: true, message: '请输入新角色编码' },
+              {
+                pattern: /^[A-Z][A-Z0-9_]*$/,
+                message: '请使用大写字母、数字和下划线',
+              },
+            ]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item
+            label="新角色名称"
+            name="roleName"
+            rules={[{ required: true, whitespace: true, message: '请输入新角色名称' }]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item label="描述" name="description">
+            <Input.TextArea rows={3} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Drawer
+        title={usersDrawerRole ? `角色成员 · ${usersDrawerRole.roleName}` : '角色成员'}
+        open={Boolean(usersDrawerRole)}
+        onClose={() => setUsersDrawerRole(null)}
+        size="medium"
+      >
+        <Table<RoleUserBrief>
+          rowKey="id"
+          loading={roleUsersLoading}
+          dataSource={roleUsers}
+          pagination={false}
+          locale={{ emptyText: <Empty description="暂无用户绑定此角色" /> }}
+          columns={[
+            { title: '用户名', dataIndex: 'username', key: 'username' },
+            {
+              title: '姓名',
+              dataIndex: 'realName',
+              key: 'realName',
+              render: (v: string | null) => v || '-',
+            },
+            {
+              title: '状态',
+              dataIndex: 'status',
+              key: 'status',
+              render: (v: string) =>
+                v === 'ACTIVE' ? <Tag color="success">启用</Tag> : <Tag>{v}</Tag>,
+            },
+          ]}
+        />
+      </Drawer>
+
+      <Drawer
+        title={
+          menusDrawerRole
+            ? `菜单可见性 · ${menusDrawerRole.roleName}`
+            : '菜单可见性'
+        }
+        open={Boolean(menusDrawerRole)}
+        onClose={() => setMenusDrawerRole(null)}
+        size="large"
+        extra={
+          canAssignPerm ? (
+            <Space>
+              <Button onClick={() => setMenusDrawerRole(null)}>取消</Button>
+              <Button
+                type="primary"
+                loading={menusSaving}
+                disabled={menusLoading}
+                onClick={() => void handleSaveRoleMenus()}
+              >
+                保存菜单
+              </Button>
+            </Space>
+          ) : null
+        }
+      >
+        {menusLoading ? (
+          <div style={{ textAlign: 'center', padding: 48 }}>
+            <Spin size="large" description="正在加载菜单..." />
+          </div>
+        ) : (
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            {[
+              { title: '管理后台菜单（ADMIN）', items: adminMenus },
+              { title: '小程序菜单（MINIAPP）', items: miniappMenus },
+            ].map((section) => (
+              <Card key={section.title} size="small" title={section.title}>
+                {section.items.length === 0 ? (
+                  <Empty description="暂无菜单" />
+                ) : (
+                  <Checkbox.Group
+                    style={{ width: '100%' }}
+                    value={checkedMenuIds}
+                    disabled={!canAssignPerm}
+                    onChange={(vals) => {
+                      const otherIds = checkedMenuIds.filter(
+                        (id) => !section.items.some((m) => m.id === id),
+                      );
+                      setCheckedMenuIds([...otherIds, ...(vals as string[])]);
+                    }}
+                  >
+                    <Space orientation="vertical" size={6} style={{ width: '100%' }}>
+                      {section.items.map((m) => (
+                        <Checkbox key={m.id} value={m.id}>
+                          <Space size={6}>
+                            <Typography.Text strong={m.menuType === 'DIRECTORY'}>
+                              {m.menuName}
+                            </Typography.Text>
+                            <Tag style={{ marginInlineEnd: 0 }}>{m.menuType}</Tag>
+                            <Typography.Text code style={{ fontSize: 12 }}>
+                              {m.menuCode}
+                            </Typography.Text>
+                          </Space>
+                        </Checkbox>
+                      ))}
+                    </Space>
+                  </Checkbox.Group>
+                )}
+              </Card>
+            ))}
           </Space>
         )}
       </Drawer>

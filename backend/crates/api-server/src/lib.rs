@@ -10,7 +10,6 @@ use nbs_common::request_id::request_id_header_name;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
-pub mod audit;
 pub mod bootstrap;
 pub mod routes;
 pub mod security;

@@ -53,6 +53,70 @@ export function updateRolePermissions(
   });
 }
 
+export interface RoleUserBrief {
+  id: string;
+  username: string;
+  realName: string | null;
+  status: string;
+}
+
+export interface RoleDataScopeItem {
+  resourceCode: string;
+  scopeType: string;
+}
+
+export interface RoleDataScopesResponse {
+  roleId: string;
+  dataScopes: RoleDataScopeItem[];
+}
+
+export interface RoleMenusResponse {
+  roleId: string;
+  menuIds: string[];
+}
+
+export interface CopyRoleRequest {
+  roleCode: string;
+  roleName: string;
+  description?: string | null;
+}
+
 export function fetchPermissions(): Promise<PermissionListResponse> {
   return apiRequest<PermissionListResponse>('/permissions');
+}
+
+export function copyRole(id: string, payload: CopyRoleRequest): Promise<RoleItem> {
+  return apiRequest<RoleItem>(`/roles/${encodeURIComponent(id)}/copy`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchRoleUsers(id: string): Promise<RoleUserBrief[]> {
+  return apiRequest<RoleUserBrief[]>(`/roles/${encodeURIComponent(id)}/users`);
+}
+
+export function fetchRoleDataScopes(id: string): Promise<RoleDataScopesResponse> {
+  return apiRequest<RoleDataScopesResponse>(`/roles/${encodeURIComponent(id)}/data-scopes`);
+}
+
+export function updateRoleDataScopes(
+  id: string,
+  scopes: RoleDataScopeItem[],
+): Promise<RoleDataScopesResponse> {
+  return apiRequest<RoleDataScopesResponse>(`/roles/${encodeURIComponent(id)}/data-scopes`, {
+    method: 'PUT',
+    body: JSON.stringify({ scopes }),
+  });
+}
+
+export function fetchRoleMenus(id: string): Promise<RoleMenusResponse> {
+  return apiRequest<RoleMenusResponse>(`/roles/${encodeURIComponent(id)}/menus`);
+}
+
+export function updateRoleMenus(id: string, menuIds: string[]): Promise<RoleMenusResponse> {
+  return apiRequest<RoleMenusResponse>(`/roles/${encodeURIComponent(id)}/menus`, {
+    method: 'PUT',
+    body: JSON.stringify({ menuIds }),
+  });
 }

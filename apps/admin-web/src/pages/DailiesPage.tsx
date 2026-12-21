@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  DownloadOutlined,
   EditOutlined,
   EyeOutlined,
+  LockOutlined,
   PlusOutlined,
   ReloadOutlined,
   RollbackOutlined,
   SendOutlined,
+  UnlockOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import {
@@ -18,6 +21,7 @@ import {
   Empty,
   Form,
   Input,
+  Modal,
   Popconfirm,
   Select,
   Space,
@@ -33,13 +37,16 @@ import {
   fetchDailies,
   fetchDailyDetail,
   fetchStores,
+  lockDaily,
   submitDaily,
+  unlockDaily,
   updateDaily,
   withdrawDaily,
   type DailyRawInputDto,
   type DailyRecordDto,
   type StoreItem,
 } from '../api/business';
+import { downloadDailyExport } from '../api/excel';
 import { DailyDetailContent } from '../components/DailyDetailContent';
 import { DailyInputFormFields } from '../components/DailyInputFormFields';
 import { DailyStatusTag } from '../components/DailyStatusTag';
@@ -87,6 +94,9 @@ export function DailiesPage() {
   const canSubmit = hasPermission(PERMISSIONS.BUSINESS_DAILY_SUBMIT);
   const canWithdraw = hasPermission(PERMISSIONS.BUSINESS_DAILY_WITHDRAW);
   const canCorrect = hasPermission(PERMISSIONS.BUSINESS_DAILY_CORRECT);
+  const canApprove = hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE);
+  const canExport = hasPermission(PERMISSIONS.BUSINESS_EXCEL_EXPORT);
+  const canLock = canApprove || canCorrect;
 
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -109,6 +119,10 @@ export function DailiesPage() {
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
   const [correctionForm] = Form.useForm<CorrectionFormValues>();
+  const [exporting, setExporting] = useState(false);
+  const [unlockTarget, setUnlockTarget] = useState<DailyRecordDto | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockForm] = Form.useForm<{ comment: string }>();
 
   const loadDailies = useCallback(
     async (nextMonth: string, nextStatus: string, nextPage: number, nextPageSize: number) => {
@@ -300,6 +314,58 @@ export function DailiesPage() {
     }
   };
 
+  const handleLockRecord = async (record: DailyRecordDto) => {
+    setActingId(record.id);
+    try {
+      const updated = await lockDaily(record.id, { version: record.version });
+      message.success(`日报 ${updated.businessDate} 已月结锁定`);
+      if (detailRecord?.id === updated.id) {
+        setDetailRecord(updated);
+      }
+      await loadDailies(month, statusFilter, page, pageSize);
+    } catch (err) {
+      message.error(getErrorMessage(err, '锁定日报失败'));
+    } finally {
+      setActingId(null);
+    }
+  };
+
+  const handleConfirmUnlock = async () => {
+    if (!unlockTarget) {
+      return;
+    }
+    const values = await unlockForm.validateFields();
+    setUnlocking(true);
+    try {
+      const updated = await unlockDaily(unlockTarget.id, {
+        version: unlockTarget.version,
+        comment: values.comment.trim(),
+      });
+      message.success(`日报 ${updated.businessDate} 已解锁`);
+      setUnlockTarget(null);
+      if (detailRecord?.id === updated.id) {
+        setDetailRecord(updated);
+      }
+      await loadDailies(month, statusFilter, page, pageSize);
+    } catch (err) {
+      message.error(getErrorMessage(err, '解锁日报失败'));
+    } finally {
+      setUnlocking(false);
+    }
+  };
+
+  const handleExportDaily = async () => {
+    setExporting(true);
+    try {
+      const name = await downloadDailyExport(month);
+      message.success(`已导出日报台账：${name}`);
+    } catch (err) {
+      message.error(getErrorMessage(err, '导出日报 Excel 失败'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleSubmitCorrection = async () => {
     if (!detailRecord) {
       return;
@@ -422,6 +488,8 @@ export function DailiesPage() {
         const submittable = record.status === 'DRAFT' || record.status === 'REJECTED';
         const withdrawable = record.status === 'PENDING_REVIEW';
         const correctable = record.status === 'APPROVED';
+        const lockable = record.status === 'APPROVED';
+        const unlockable = record.status === 'LOCKED';
         const busy = actingId === record.id;
 
         return (
@@ -479,6 +547,31 @@ export function DailiesPage() {
                 更正
               </Button>
             )}
+            {lockable && canLock && (
+              <Popconfirm
+                title={`确认月结锁定 ${record.businessDate} 日报？`}
+                description="锁定后将禁止更正与覆盖导入，如需调整必须填写原因解锁。"
+                onConfirm={() => void handleLockRecord(record)}
+              >
+                <Button type="link" size="small" icon={<LockOutlined />} loading={busy}>
+                  锁定
+                </Button>
+              </Popconfirm>
+            )}
+            {unlockable && canCorrect && (
+              <Button
+                type="link"
+                size="small"
+                danger
+                icon={<UnlockOutlined />}
+                onClick={() => {
+                  setUnlockTarget(record);
+                  unlockForm.resetFields();
+                }}
+              >
+                解锁
+              </Button>
+            )}
           </Space>
         );
       },
@@ -521,6 +614,15 @@ export function DailiesPage() {
               setPage(1);
             }}
           />
+          {canExport && (
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exporting}
+              onClick={() => void handleExportDaily()}
+            >
+              导出 Excel
+            </Button>
+          )}
           <Button
             icon={<ReloadOutlined />}
             loading={loading}
@@ -759,6 +861,30 @@ export function DailiesPage() {
           </Space>
         )}
       </Drawer>
+
+      <Modal
+        title={`解锁月结日报 · ${unlockTarget?.businessDate ?? ''}`}
+        open={Boolean(unlockTarget)}
+        onCancel={() => setUnlockTarget(null)}
+        onOk={() => void handleConfirmUnlock()}
+        okText="确认解锁"
+        okButtonProps={{ danger: true }}
+        confirmLoading={unlocking}
+        destroyOnHidden
+      >
+        <Form<{ comment: string }> form={unlockForm} layout="vertical">
+          <Form.Item
+            name="comment"
+            label="解锁原因"
+            rules={[
+              { required: true, message: '解锁时必须填写原因' },
+              { whitespace: true, message: '解锁原因不能为空白' },
+            ]}
+          >
+            <Input.TextArea rows={3} maxLength={500} showCount placeholder="请填写解锁原因（写入审核与审计日志）" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Space>
   );
 }

@@ -281,6 +281,42 @@ pub fn can_remove_super_admin_assignment(
     Ok(())
 }
 
+/// 校验可配置的角色数据范围（写入侧）。
+///
+/// 第一版仅允许 `ALL` / `STORE` / `SELF`；`CUSTOM` 必须明确拒绝，严禁静默扩大权限。
+pub fn validate_assignable_data_scope(raw: &str) -> Result<DataScope, RbacError> {
+    let normalized = raw.trim().to_ascii_uppercase();
+    let scope = DataScope::parse(&normalized)?;
+    if scope == DataScope::Custom {
+        return Err(RbacError::UnsupportedDataScope);
+    }
+    Ok(scope)
+}
+
+/// 校验并规范化角色数据范围配置列表（去除首尾空白、统一大写、拒绝空资源编码/重复资源编码/CUSTOM）。
+pub fn validate_data_scope_items(
+    items: &[(String, String)],
+) -> Result<Vec<(String, String)>, RbacError> {
+    let mut seen = BTreeSet::new();
+    let mut normalized = Vec::with_capacity(items.len());
+    for (resource_code, scope_type) in items {
+        let res = resource_code.trim();
+        if res.is_empty() {
+            return Err(RbacError::InvalidDataScope(
+                "resource_code 不能为空".to_owned(),
+            ));
+        }
+        if !seen.insert(res.to_owned()) {
+            return Err(RbacError::InvalidDataScope(format!(
+                "重复的 resource_code: {res}"
+            )));
+        }
+        let scope = validate_assignable_data_scope(scope_type)?;
+        normalized.push((res.to_owned(), scope.as_str().to_owned()));
+    }
+    Ok(normalized)
+}
+
 /// 数据范围授权判定。
 ///
 /// `DataScope::Custom` 未实现时明确返回 `Err(RbacError::UnsupportedDataScope)`。
@@ -511,5 +547,57 @@ mod tests {
             assert_eq!(DataScope::parse(scope.as_str()), Ok(scope));
         }
         assert!(DataScope::parse("DEPT").is_err());
+    }
+
+    #[test]
+    fn assignable_data_scope_rejects_custom_and_invalid_and_duplicates() {
+        assert_eq!(validate_assignable_data_scope("all"), Ok(DataScope::All));
+        assert_eq!(
+            validate_assignable_data_scope(" STORE "),
+            Ok(DataScope::Store)
+        );
+        assert_eq!(
+            validate_assignable_data_scope("self"),
+            Ok(DataScope::SelfOnly)
+        );
+        assert_eq!(
+            validate_assignable_data_scope("CUSTOM"),
+            Err(RbacError::UnsupportedDataScope)
+        );
+        assert_eq!(
+            validate_assignable_data_scope("custom"),
+            Err(RbacError::UnsupportedDataScope)
+        );
+        assert!(validate_assignable_data_scope("DEPT").is_err());
+
+        let valid = validate_data_scope_items(&[
+            (" business:daily ".to_owned(), "store".to_owned()),
+            ("business:report".to_owned(), "SELF".to_owned()),
+        ])
+        .expect("valid scopes");
+        assert_eq!(
+            valid,
+            vec![
+                ("business:daily".to_owned(), "STORE".to_owned()),
+                ("business:report".to_owned(), "SELF".to_owned()),
+            ]
+        );
+
+        assert_eq!(
+            validate_data_scope_items(&[("business:daily".to_owned(), "CUSTOM".to_owned())]),
+            Err(RbacError::UnsupportedDataScope)
+        );
+        assert!(
+            validate_data_scope_items(&[("  ".to_owned(), "ALL".to_owned())]).is_err(),
+            "empty resource_code must fail"
+        );
+        assert!(
+            validate_data_scope_items(&[
+                ("business:daily".to_owned(), "ALL".to_owned()),
+                ("business:daily".to_owned(), "STORE".to_owned()),
+            ])
+            .is_err(),
+            "duplicate resource_code must fail"
+        );
     }
 }

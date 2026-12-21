@@ -157,3 +157,77 @@ export async function apiRequest<T>(
 ): Promise<T> {
   return executeRequest<T>(path, options, false);
 }
+
+export interface DownloadedFile {
+  blob: Blob;
+  fileName: string;
+}
+
+function extractFilename(contentDisposition: string | null, fallback: string): string {
+  if (!contentDisposition) {
+    return fallback;
+  }
+  const match = /filename="([^"]+)"/i.exec(contentDisposition);
+  if (match && match[1]) {
+    return match[1];
+  }
+  return fallback;
+}
+
+async function executeDownload(
+  path: string,
+  fallbackFileName: string,
+  isRetry: boolean,
+  overrideToken?: string,
+): Promise<DownloadedFile> {
+  const normalizedUrl = buildApiUrl(path);
+  const headers = new Headers();
+  const token = overrideToken ?? authHandlers?.getAccessToken() ?? null;
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(normalizedUrl, {
+    method: 'GET',
+    headers,
+    credentials: 'include',
+  });
+
+  if (response.status === 401 && shouldAttemptRefresh(normalizedUrl, {}, isRetry)) {
+    const handlers = authHandlers;
+    if (handlers) {
+      const nextToken = await runSingleRefresh(handlers);
+      if (nextToken) {
+        return executeDownload(path, fallbackFileName, true, nextToken);
+      }
+      handlers.onAuthFailed();
+    }
+  }
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  const blob = await response.blob();
+  const fileName = extractFilename(response.headers.get('content-disposition'), fallbackFileName);
+  return { blob, fileName };
+}
+
+export async function apiDownloadFile(
+  path: string,
+  fallbackFileName: string,
+): Promise<string> {
+  const { blob, fileName } = await executeDownload(path, fallbackFileName, false);
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+  return fileName;
+}
