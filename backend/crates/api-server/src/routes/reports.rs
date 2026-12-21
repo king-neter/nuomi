@@ -1,3 +1,6 @@
+//! 经营报表统计路由（`/reports/monthly`、`/reports/overview`、`/reports/trends`）。
+//! 仅汇总已审核通过（`APPROVED` / `LOCKED`）数据，全部金额由后端 Rust `Decimal` 计算。
+
 use axum::Json;
 use axum::extract::{Query, State};
 use nbs_business::application::{

@@ -1,3 +1,6 @@
+//! 双端菜单管理路由（`GET/POST /menus`、`PUT /menus/sort`、`PUT/DELETE /menus/{id}`、`PUT /menus/{id}/status`）。
+//! 支持 `ADMIN` 与 `MINIAPP` 两套菜单配置，严格校验本地组件白名单。
+
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use http::StatusCode;

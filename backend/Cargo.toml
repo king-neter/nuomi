@@ -17,6 +17,7 @@ members = [
     "crates/inventory",
     "crates/audit",
     "crates/common",
+    "crates/dict",
 ]
 
 [workspace.package]
@@ -53,6 +54,7 @@ nbs-audit = { path = "crates/audit" }
 nbs-auth = { path = "crates/auth" }
 nbs-business = { path = "crates/business" }
 nbs-common = { path = "crates/common" }
+nbs-dict = { path = "crates/dict" }
 nbs-app-core = { path = "crates/app-core" }
 nbs-excel = { path = "crates/excel" }
 nbs-menu = { path = "crates/menu" }

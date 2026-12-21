@@ -1,3 +1,5 @@
+//! 审计日志查询路由（`GET /audit-logs`），按时间倒序分页返回操作审计记录。
+
 use axum::Json;
 use axum::extract::{Query, State};
 use nbs_audit::application::{AuditListResponse, AuditService};

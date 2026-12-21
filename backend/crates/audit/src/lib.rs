@@ -1,5 +1,6 @@
-//! NBS 领域模块骨架：audit
-//! 按 domain / application / infrastructure / interfaces 分层实施。
+//! nbs-audit：审计日志模块（已实现）。
+//! 负责记录登录、用户/角色/菜单变更、日报流转、Excel 导入确认等操作轨迹与分页查询。
+//! 分层：`domain`（纯规则）/ `application`（服务编排）/ `infrastructure`（SeaORM 仓储）/ `interfaces`（对外契约）。
 
 pub mod application;
 pub mod domain;

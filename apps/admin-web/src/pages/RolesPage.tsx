@@ -66,6 +66,7 @@ const GROUP_LABELS: Record<string, string> = {
   'system:role': '系统管理 · 角色',
   'system:permission': '系统管理 · 权限',
   'system:menu': '系统管理 · 菜单',
+  'system:dict': '系统管理 · 字典管理',
   'business:daily': '经营业务 · 日报',
   'business:excel': '经营业务 · Excel 导入导出',
   'business:report': '经营业务 · 经营报表',

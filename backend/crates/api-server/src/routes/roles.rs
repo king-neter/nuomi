@@ -1,3 +1,6 @@
+//! 角色与权限路由（`/roles*`、`/permissions`）。
+//! 覆盖角色 CRUD、复制、成员查询、权限矩阵、数据范围（拒绝 `CUSTOM`）与角色菜单可见性配置。
+
 use axum::Json;
 use axum::extract::{Path, State};
 use http::StatusCode;

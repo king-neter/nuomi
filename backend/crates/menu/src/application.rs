@@ -25,6 +25,7 @@ pub const ADMIN_COMPONENT_WHITELIST: &[&str] = &[
     "admin.users",
     "admin.roles",
     "admin.menus",
+    "admin.dicts",
     "admin.audits",
 ];
 

@@ -1,3 +1,5 @@
+//! 全局共享应用状态（注入配置、数据库连接池与 Redis 连接）。
+
 use nbs_app_core::{AppConfig, AppInfra};
 use nbs_common::AppError;
 use std::sync::Arc;

@@ -1,3 +1,6 @@
+//! 管理后台首页系统总览路由（`GET /dashboard/summary`）。
+//! 汇总门店/用户/角色/菜单统计、近期审计日志与基础设施健康状态。
+
 use axum::Json;
 use axum::extract::State;
 use nbs_audit::application::{AuditLogDto, AuditService};

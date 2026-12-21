@@ -1,3 +1,6 @@
+//! 用户管理路由（`GET/POST /users`、`PUT /users/{id}`、`PUT /users/{id}/status`、`PUT /users/{id}/roles`）。
+//! 业务逻辑委托给 `nbs_user::application::UserService`。
+
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use nbs_common::AppError;

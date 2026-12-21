@@ -1,4 +1,4 @@
-//! nbs-audit Application Service（等价于 Java @Service）。
+//! nbs-audit Application Service（审计日志写入与分页查询）。
 
 use chrono::{DateTime, Utc};
 use nbs_common::AppError;

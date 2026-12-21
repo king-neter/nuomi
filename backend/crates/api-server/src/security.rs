@@ -1,3 +1,5 @@
+//! JWT 签发/校验、Redis 会话撤销检查与 Axum [`AuthUser`] 鉴权提取器。
+
 use axum::extract::FromRequestParts;
 use chrono::{DateTime, Utc};
 use http::header::AUTHORIZATION;

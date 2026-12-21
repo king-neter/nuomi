@@ -1,3 +1,6 @@
+//! NBS 后端 HTTP 服务启动入口（默认监听 `127.0.0.1:8080`）。
+//! 启动时仅读取进程环境变量，不自动解析 `.env` 文件。
+
 use api_server::bootstrap::ensure_bootstrap_admin;
 use api_server::build_router;
 use api_server::state::AppState;

@@ -1,3 +1,6 @@
+//! API v1 路由总注册表（挂载前缀 `/api/v1`）。
+//! 每个子模块只负责 HTTP 参数接收与权限校验，核心业务逻辑统一委托给对应业务 crate 的 `Service`。
+
 use axum::Router;
 use axum::routing::{get, post, put};
 
@@ -7,6 +10,7 @@ pub mod audits;
 pub mod auth;
 pub mod business;
 pub mod dashboard;
+pub mod dicts;
 pub mod excel;
 pub mod health;
 pub mod me;
@@ -127,6 +131,24 @@ pub fn v1_router() -> Router<AppState> {
             put(menus::update_menu).delete(menus::delete_menu),
         )
         .route("/menus/{id}/status", put(menus::update_menu_status))
+        // Dictionaries
+        .route(
+            "/dicts/types",
+            get(dicts::list_dict_types).post(dicts::create_dict_type),
+        )
+        .route(
+            "/dicts/types/{id}",
+            put(dicts::update_dict_type).delete(dicts::delete_dict_type),
+        )
+        .route(
+            "/dicts/types/{id}/items",
+            get(dicts::list_dict_items).post(dicts::create_dict_item),
+        )
+        .route(
+            "/dicts/items/{item_id}",
+            put(dicts::update_dict_item).delete(dicts::delete_dict_item),
+        )
+        .route("/dicts/data/{dict_code}", get(dicts::get_dict_data))
         // Audit logs
         .route("/audit-logs", get(audits::list_audit_logs))
 }

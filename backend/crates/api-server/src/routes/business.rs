@@ -1,3 +1,6 @@
+//! 营业日报核心业务路由。
+//! 包含 `/stores`、`/business/dailies` CRUD、提交/撤回/审核/驳回、月结锁定/解锁以及 `/business/corrections` 更正审批。
+
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use nbs_business::application::{

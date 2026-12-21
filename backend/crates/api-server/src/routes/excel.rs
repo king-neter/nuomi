@@ -1,3 +1,6 @@
+//! Excel 导入导出路由（`/imports*`、`/exports/{template,daily,monthly}`）。
+//! 上传文件经类型/签名/大小/SHA-256 校验进入暂存表，人工裁决冲突后原子入库；导出均启用公式注入防护。
+
 use axum::Json;
 use axum::extract::{Multipart, Path, Query, State};
 use http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};

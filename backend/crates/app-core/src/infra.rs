@@ -1,3 +1,5 @@
+//! 数据库（PostgreSQL / SeaORM）与缓存（Redis）连接初始化。
+
 use redis::aio::ConnectionManager;
 use sea_orm::{ConnectOptions, Database, DatabaseConnection, DbErr};
 use std::time::Duration;

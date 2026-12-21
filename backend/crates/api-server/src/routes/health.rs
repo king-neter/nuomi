@@ -1,3 +1,5 @@
+//! 健康检查路由（`/api/v1/health`、`/healthz`），检测服务自身及 PostgreSQL / Redis 连通状态。
+
 use axum::Json;
 use axum::extract::State;
 use chrono::{DateTime, Utc};

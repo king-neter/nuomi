@@ -1,3 +1,6 @@
+//! 当前登录用户菜单路由（`GET /me/menus?platform=ADMIN|MINIAPP`）。
+//! 按角色菜单绑定关系与权限过滤返回双端动态菜单树。
+
 use axum::Json;
 use axum::extract::{Query, State};
 use nbs_common::AppError;

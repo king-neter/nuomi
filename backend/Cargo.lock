@@ -46,6 +46,7 @@ dependencies = [
  "nbs-auth",
  "nbs-business",
  "nbs-common",
+ "nbs-dict",
  "nbs-excel",
  "nbs-menu",
  "nbs-rbac",
@@ -1384,6 +1385,20 @@ dependencies = [
  "rust_decimal",
  "serde",
  "thiserror",
+ "uuid",
+]
+
+[[package]]
+name = "nbs-dict"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "nbs-app-core",
+ "nbs-audit",
+ "nbs-common",
+ "sea-orm",
+ "serde",
+ "serde_json",
  "uuid",
 ]
 

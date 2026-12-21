@@ -1,3 +1,6 @@
+//! api-server：NBS HTTP 服务主入口库。
+//! 装配路由、CORS、链路追踪 `x-request-id` 中间件与统一应用状态。
+
 use axum::Router;
 use axum::extract::Request;
 use axum::middleware::{self, Next};

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AuditsPage } from '../pages/AuditsPage';
 import { DailiesPage } from '../pages/DailiesPage';
 import { DashboardPage } from '../pages/DashboardPage';
+import { DictsPage } from '../pages/DictsPage';
 import { ImportsPage } from '../pages/ImportsPage';
 import { MenusPage } from '../pages/MenusPage';
 import { ReportsPage } from '../pages/ReportsPage';
@@ -22,6 +23,7 @@ describe('resolveAdminComponent', () => {
     expect(resolveAdminComponent('admin.users')).toBe(UsersPage);
     expect(resolveAdminComponent('admin.roles')).toBe(RolesPage);
     expect(resolveAdminComponent('admin.menus')).toBe(MenusPage);
+    expect(resolveAdminComponent('admin.dicts')).toBe(DictsPage);
     expect(resolveAdminComponent('admin.audits')).toBe(AuditsPage);
     expect(REGISTERED_ADMIN_COMPONENT_KEYS).toEqual([
       'admin.dashboard',
@@ -32,6 +34,7 @@ describe('resolveAdminComponent', () => {
       'admin.users',
       'admin.roles',
       'admin.menus',
+      'admin.dicts',
       'admin.audits',
     ]);
   });

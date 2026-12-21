@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { AuditsPage } from '../pages/AuditsPage';
 import { DailiesPage } from '../pages/DailiesPage';
 import { DashboardPage } from '../pages/DashboardPage';
+import { DictsPage } from '../pages/DictsPage';
 import { ImportsPage } from '../pages/ImportsPage';
 import { MenusPage } from '../pages/MenusPage';
 import { ReportsPage } from '../pages/ReportsPage';
@@ -23,6 +24,7 @@ export const ADMIN_COMPONENT_REGISTRY: Readonly<Record<string, ComponentType>> =
     'admin.users': UsersPage,
     'admin.roles': RolesPage,
     'admin.menus': MenusPage,
+    'admin.dicts': DictsPage,
     'admin.audits': AuditsPage,
   });
 

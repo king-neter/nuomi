@@ -1,3 +1,5 @@
+//! 应用运行配置（从进程环境变量读取，Debug 输出自动对密码/密钥脱敏）。
+
 use std::collections::HashMap;
 use std::env;
 use std::fmt;

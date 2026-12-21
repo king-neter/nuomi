@@ -1,3 +1,6 @@
+//! 认证与当前会话路由（`/auth/login`、`refresh`、`logout`、`me`、`me/permissions`）。
+//! 负责密码校验、失败锁定、JWT 双令牌轮换/撤销与登录审计日志。
+
 use axum::Json;
 use axum::extract::State;
 use chrono::{DateTime, Utc};
