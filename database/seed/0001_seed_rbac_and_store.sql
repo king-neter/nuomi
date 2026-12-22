@@ -45,10 +45,6 @@ VALUES
   ('business:daily:approve',        '审核通过日报',     'API', '审核通过门店日报（不可自审）'),
   ('business:daily:reject',         '驳回日报',         'API', '驳回待审核日报并填写原因'),
   ('business:daily:correct',        '更正已审核日报',   'API', '发起或审批已审核日报更正流程'),
-  ('business:excel:upload',         '上传 Excel 文件',  'API', '上传导入文件并创建批次'),
-  ('business:excel:validate',       '校验 Excel 批次',  'API', '解析映射并校验导入批次'),
-  ('business:excel:confirm',        '确认 Excel 导入',  'API', '确认无误后事务性导入暂存数据'),
-  ('business:excel:export',         '导出 Excel 报表',  'API', '导出日报或月报 Excel'),
   ('business:report:daily',         '查看经营日报汇总', 'API', '查询正式审核通过的日报汇总'),
   ('business:report:monthly',       '查看经营月报',     'API', '查询正式审核通过的月报与趋势'),
   ('business:purchase:create',      '创建采购单',       'API', '预留 P1 采购单创建权限'),
@@ -85,10 +81,6 @@ JOIN permissions p ON p.permission_code IN (
   'business:daily:approve',
   'business:daily:reject',
   'business:daily:correct',
-  'business:excel:upload',
-  'business:excel:validate',
-  'business:excel:confirm',
-  'business:excel:export',
   'business:report:daily',
   'business:report:monthly',
   'business:purchase:create',
@@ -106,10 +98,6 @@ JOIN permissions p ON p.permission_code IN (
   'business:daily:approve',
   'business:daily:reject',
   'business:daily:correct',
-  'business:excel:upload',
-  'business:excel:validate',
-  'business:excel:confirm',
-  'business:excel:export',
   'business:report:daily',
   'business:report:monthly',
   'business:purchase:create',
@@ -138,10 +126,6 @@ SELECT r.id, p.id
 FROM roles r
 JOIN permissions p ON p.permission_code IN (
   'business:daily:list',
-  'business:excel:upload',
-  'business:excel:validate',
-  'business:excel:confirm',
-  'business:excel:export',
   'business:report:daily',
   'business:report:monthly'
 )
@@ -164,7 +148,6 @@ JOIN roles r ON r.role_code = map.role_code
 CROSS JOIN (
   VALUES
     ('business:daily'),
-    ('business:excel'),
     ('business:report'),
     ('business:purchase'),
     ('business:inventory')

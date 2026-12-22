@@ -156,7 +156,7 @@ function handleEdit(): void {
     return;
   }
   businessCtx.requestEditDaily(detail.value.id);
-  uni.switchTab({ url: '/pages/business/edit' });
+  uni.navigateTo({ url: '/pages/business/edit' });
 }
 
 function handleSubmit(): void {
@@ -336,7 +336,7 @@ function openLogin(): void {
           <view class="hero-date-wrap">
             <text class="hero-date">{{ detail.businessDate }}</text>
             <text class="hero-store">
-              {{ detail.storeName || '乐活街店' }} · {{ detail.seatCount ?? 75 }}台
+              {{ detail.storeName || '-' }} · {{ detail.seatCount ?? 0 }}台
             </text>
           </view>
           <text

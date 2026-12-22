@@ -3,7 +3,6 @@ import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { fetchMonthlyReport, type MonthlyReportDto } from '@/api/business';
 import { ApiError } from '@/api/client';
-import CustomTabBar from '@/custom-tab-bar/index.vue';
 import { LOGIN_PAGE_PATH } from '@/router/pageRegistry';
 import { useAuthStore } from '@/stores/auth';
 import { useBusinessContextStore } from '@/stores/business';
@@ -171,7 +170,7 @@ function openLogin(): void {
         >
           <view class="month-center">
             <text class="month-title">{{ formatMonthLabel(month) }}</text>
-            <text class="month-sub">{{ report?.storeName || '糯米电竞（乐活街店）' }}</text>
+            <text class="month-sub">{{ report?.storeName || '当前门店' }}</text>
           </view>
         </picker>
         <view
@@ -333,9 +332,6 @@ function openLogin(): void {
       </template>
     </template>
 
-    <!-- #ifdef H5 -->
-    <CustomTabBar active-path="/pages/report/index" />
-    <!-- #endif -->
   </view>
 </template>
 

@@ -10,7 +10,6 @@ members = [
     "crates/store",
     "crates/business",
     "crates/workflow",
-    "crates/excel",
     "crates/report",
     "crates/product",
     "crates/purchase",
@@ -28,8 +27,7 @@ publish = false
 
 [workspace.dependencies]
 argon2 = "0.5.3"
-axum = { version = "0.8.9", features = ["multipart"] }
-calamine = "0.40.0"
+axum = "0.8.9"
 chrono = { version = "0.4.46", features = ["serde"] }
 dotenvy = "0.15.7"
 hex = "0.4.3"
@@ -37,7 +35,6 @@ http = "1.6.0"
 jsonwebtoken = "9.3.1"
 redis = { version = "0.27.6", features = ["tokio-comp", "connection-manager"] }
 rust_decimal = { version = "1.43.0", features = ["serde-with-str"] }
-rust_xlsxwriter = "0.106.0"
 sea-orm = { version = "1.1.20", features = ["sqlx-postgres", "runtime-tokio-rustls", "macros", "with-uuid", "with-chrono", "with-rust_decimal", "with-json"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -56,7 +53,6 @@ nbs-business = { path = "crates/business" }
 nbs-common = { path = "crates/common" }
 nbs-dict = { path = "crates/dict" }
 nbs-app-core = { path = "crates/app-core" }
-nbs-excel = { path = "crates/excel" }
 nbs-menu = { path = "crates/menu" }
 nbs-rbac = { path = "crates/rbac" }
 nbs-user = { path = "crates/user" }

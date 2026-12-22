@@ -1,7 +1,5 @@
 # NBS 糯米电竞门店经营数据管理系统
 
-设计实施基线：[NBS_详细技术设计说明书_V1.2.md](./NBS_详细技术设计说明书_V1.2.md)
-
 ## 当前进度
 
 - `NBS-001`（仓库和本地环境骨架）：已完成目录结构、版本锁定、`.env.example`、`docker-compose.yml`、非超级用户初始化脚本，并在 `192.168.176.130` 上容器化运行 PostgreSQL 16 + Redis 7（原有 MySQL/原生 Redis 已卸载）。
@@ -9,11 +7,9 @@
 - `NBS-003`（PostgreSQL 迁移体系与幂等 Seed）：已完成 `0001`/`0002` 迁移（21 张表：20 张 P0 业务表 + `schema_migrations`）、`0001_seed_rbac_and_store.sql`、`scripts/db-migrate.{sh,ps1}` 与 [docs/database/README.md](./docs/database/README.md)，并在远端 `nbs-postgres` 上通过非超级用户 `nbs_dev` 两次幂等执行与约束违例测试。
 - `NBS-004`（React 管理后台骨架）：`apps/admin-web` 已通过 `pnpm lint` / `pnpm typecheck` / `pnpm test`（5/5） / `pnpm build`。
 - `NBS-005`（uni-app 微信小程序骨架）：`apps/miniapp`（Vue 3 + TS + Vite，不使用 Taro）已完成 8 个预注册页面、路由白名单、自定义 TabBar 与双端一致契约，通过 `typecheck` / `test`（11/11） / `build:mp-weixin`（`lint` 0 error / 28 style warning）。
-- `NBS-006 / 007 / 008 / 009 / 011`（真实认证、RBAC、双端动态菜单与乐活街店营业闭环）：已完成四层架构（`domain` / `application` / `infrastructure` / `interfaces`）与 17 个 SeaORM Entity 重构（业务与管理代码零手写 SQL）、Argon2id + JWT 轮换撤销、审计日志、角色复制/成员/菜单可见性/数据范围管理（拒绝 `CUSTOM`）、日报月结锁定与解锁（解锁必填原因）、更正申请队列审批（原子更新 `daily_metrics` 并禁止自审）、`business` 纯 Rust `Decimal` 统一计算引擎、PC 管理后台与 uni-app 小程序（H5 预览 + 微信小程序）完整营业页面。
-- `NBS-012 / 013`（Excel 导入导出引擎）：已完成 `nbs-excel`（`calamine` + `rust_xlsxwriter`）23 列标准模板解析、`.xlsx` + ZIP 签名 + 大小 + SHA-256 哈希查重校验、字段级冲突预览（绝不自动覆盖/自动相加）、三种导入模式与事务确认入库（新行默认 `DRAFT`），以及防公式注入的模板/日报/月报 `.xlsx` 真实导出与 `/reports/trends` 趋势接口，前端已配套 `ImportsPage` 与导出按钮。
-- `NBS-015`（备份与恢复校验脚本）：已新增 `deploy/backup/pg-backup.sh`、`deploy/backup/pg-restore-verify.sh` 与 [docs/deployment/backup-recovery.md](./docs/deployment/backup-recovery.md)，并在远端 `192.168.176.130` 实测通过备份、SHA-256 校验、临时库恢复（21 张表 / 行数核验）及 `--verify-db nbs_dev` 防误操作拦截。
-- 字段与公式口径：[docs/excel/NBS-010_字段与公式草案_乐活街店.md](./docs/excel/NBS-010_字段与公式草案_乐活街店.md)（已基于 `2026-02` 报表截图逐笔核验；当前数据库预置 4 天 100% 核验样本，其余日期待取得原 `.xlsx` 文件后导入校准）。
-- 增量菜单种子：`database/seed/0005_seed_import_menu.sql`（注册 `admin.imports` 菜单并绑定 `SUPER_ADMIN` / `STORE_ADMIN` / `FINANCE`，已在远端 `nbs-postgres` 幂等执行两次验证）。
+- `NBS-006 / 007 / 008 / 009 / 011`（真实认证、RBAC、双端动态菜单、字典管理与乐活街店营业闭环）：已完成四层架构（`domain` / `application` / `infrastructure` / `interfaces`）与 16 个 SeaORM Entity（业务与管理代码零手写 SQL）、Argon2id + JWT 轮换撤销、审计日志、角色复制/成员/菜单可见性/数据范围管理（拒绝 `CUSTOM`）、数据字典管理（`dict_types` / `dict_items`）、日报月结锁定与解锁（解锁必填原因）、更正申请队列审批（原子更新 `daily_metrics` 并禁止自审）、`business` 纯 Rust `Decimal` 统一计算引擎、PC 管理后台与 uni-app 小程序完整营业页面。
+- `NBS-015`（备份与恢复校验脚本）：已新增 `deploy/backup/pg-backup.sh`、`deploy/backup/pg-restore-verify.sh` 与 [docs/deployment/backup-recovery.md](./docs/deployment/backup-recovery.md)，并在远端 `192.168.176.130` 实测通过备份、SHA-256 校验、临时库恢复及 `--verify-db nbs_dev` 防误操作拦截。
+- 说明：Excel 导入导出功能已按需求暂时完全移除（含 `nbs-excel` crate、前后端页面与路由、相关配置及 `import_*` 数据表）。
 - 外部依赖说明：容器化基础设施已部署在 `192.168.176.130`（`/opt/nbs-infra`，Docker `26.1.4` + Compose `v2.27.1`，运行 `nbs-postgres` `5432` 与 `nbs-redis` `6379`，密码存于远端 `/opt/nbs-infra/.env` 权限 `600`）；远端原有 MySQL `8.4.6` 与原生 Redis `7.4.5` 已彻底清理卸载，统一容器化。本机 Windows 已安装 `Rust 1.100.1`（`rustfmt`/`clippy`）+ `MSVC C++ Build Tools`，无需 WSL2 / Docker Desktop。
 
 ## 技术栈与锁定版本

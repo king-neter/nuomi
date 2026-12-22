@@ -1,18 +1,18 @@
 # NBS 后端服务导览（Rust + Axum + SeaORM）
 
-本目录是 NBS 糯米电竞门店经营数据管理系统的 Rust Workspace，采用多模块结构，包含 **17 个子工程（crate）**。
+本目录是 NBS 糯米电竞门店经营数据管理系统的 Rust Workspace，采用多模块结构，包含 **16 个子工程（crate）**。
 
-## 一、17 个 crate 分组总览
+## 一、16 个 crate 分组总览
 
 ### 1. 启动入口与公共基础（3 个）
 
 | Crate 目录 | 职责说明 |
 | --- | --- |
 | `api-server` | 唯一可运行 HTTP 服务端（默认 `127.0.0.1:8080`），负责路由分发、CORS、RequestId、JWT 鉴权 |
-| `app-core` | 环境变量配置（`config.rs`）、PG/Redis 连接池（`infra.rs`）、Argon2id 密码哈希（`password.rs`）及 19 张表 SeaORM Entity（`entities/`） |
+| `app-core` | 环境变量配置（`config.rs`）、PG/Redis 连接池（`infra.rs`）、Argon2id 密码哈希（`password.rs`）及 16 张表 SeaORM Entity（`entities/`） |
 | `common` | 统一错误枚举 `AppError`、HTTP 错误体映射、`RequestId` |
 
-### 2. 已实现核心业务模块（9 个）
+### 2. 已实现核心业务模块（8 个）
 
 | Crate 目录 | 职责说明 |
 | --- | --- |
@@ -23,7 +23,6 @@
 | `audit` | 审计日志写入与分页查询 |
 | `workflow` | 营业日报状态机（草稿/待审/通过/驳回/锁定/解锁）、乐观锁、禁止自审 |
 | `business` | 门店查询、营业日报 CRUD、更正申请与审批、乐活街店 `Decimal` 公式引擎（`calc.rs`）、月报/总览/趋势 |
-| `excel` | `.xlsx` 上传解析、SHA-256 哈希查重、字段级冲突预览、事务确认入库，以及防公式注入的模板/日报/月报导出 |
 | `dict` | 字典管理：维护字典类型（如 `yes_no`）与字典项（如 `是: 1`、`否: 0`），提供启停用、排序与公共查询接口 |
 
 ### 3. P1 预留空壳模块（5 个，尚未实现）
@@ -71,7 +70,6 @@
 | `dashboard.rs` | `/dashboard/summary`（首页总览汇总） |
 | `business.rs` | `/stores`、`/business/dailies*`、`/business/corrections*`（门店、日报、锁定/解锁、更正审批） |
 | `reports.rs` | `/reports/{monthly,overview,trends}`（经营月报、总览与趋势） |
-| `excel.rs` | `/imports*`、`/exports/{template,daily,monthly}`（Excel 导入导出） |
 | `users.rs` | `/users*`（用户管理与角色分配） |
 | `roles.rs` | `/roles*`、`/permissions`（角色 CRUD、复制、成员、数据范围、菜单与权限） |
 | `menus.rs` | `/menus*`（双端菜单管理与排序） |

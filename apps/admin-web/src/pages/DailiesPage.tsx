@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  DownloadOutlined,
   EditOutlined,
   EyeOutlined,
   LockOutlined,
@@ -46,7 +45,6 @@ import {
   type DailyRecordDto,
   type StoreItem,
 } from '../api/business';
-import { downloadDailyExport } from '../api/excel';
 import { DailyDetailContent } from '../components/DailyDetailContent';
 import { DailyInputFormFields } from '../components/DailyInputFormFields';
 import { DailyStatusTag } from '../components/DailyStatusTag';
@@ -95,7 +93,6 @@ export function DailiesPage() {
   const canWithdraw = hasPermission(PERMISSIONS.BUSINESS_DAILY_WITHDRAW);
   const canCorrect = hasPermission(PERMISSIONS.BUSINESS_DAILY_CORRECT);
   const canApprove = hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE);
-  const canExport = hasPermission(PERMISSIONS.BUSINESS_EXCEL_EXPORT);
   const canLock = canApprove || canCorrect;
 
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
@@ -119,7 +116,6 @@ export function DailiesPage() {
   const [correctionOpen, setCorrectionOpen] = useState(false);
   const [correctionSubmitting, setCorrectionSubmitting] = useState(false);
   const [correctionForm] = Form.useForm<CorrectionFormValues>();
-  const [exporting, setExporting] = useState(false);
   const [unlockTarget, setUnlockTarget] = useState<DailyRecordDto | null>(null);
   const [unlocking, setUnlocking] = useState(false);
   const [unlockForm] = Form.useForm<{ comment: string }>();
@@ -351,18 +347,6 @@ export function DailiesPage() {
       message.error(getErrorMessage(err, '解锁日报失败'));
     } finally {
       setUnlocking(false);
-    }
-  };
-
-  const handleExportDaily = async () => {
-    setExporting(true);
-    try {
-      const name = await downloadDailyExport(month);
-      message.success(`已导出日报台账：${name}`);
-    } catch (err) {
-      message.error(getErrorMessage(err, '导出日报 Excel 失败'));
-    } finally {
-      setExporting(false);
     }
   };
 
@@ -614,15 +598,6 @@ export function DailiesPage() {
               setPage(1);
             }}
           />
-          {canExport && (
-            <Button
-              icon={<DownloadOutlined />}
-              loading={exporting}
-              onClick={() => void handleExportDaily()}
-            >
-              导出 Excel
-            </Button>
-          )}
           <Button
             icon={<ReloadOutlined />}
             loading={loading}

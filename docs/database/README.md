@@ -105,7 +105,7 @@ $env:DATABASE_URL = "postgres://nbs_dev:<password>@127.0.0.1:5432/nbs_dev"
 - 5 个系统内置角色：`SUPER_ADMIN`、`STORE_ADMIN`、`STORE_MANAGER`、`EMPLOYEE`、`FINANCE`（`is_system = TRUE`）；
 - 32 个权限编码：与 V1.2 第 6.1 节及 `apps/admin-web/src/permissions/registry.ts` 完全一致；
 - 默认角色-权限矩阵：按 V1.2 第 6.4 节建议分配（可由后台后续调整）；
-- 默认角色数据范围（覆盖 `business:daily`、`business:excel`、`business:report`、`business:purchase`、`business:inventory`）：
+- 默认角色数据范围（覆盖 `business:daily`、`business:report`、`business:purchase`、`business:inventory`）：
   - `SUPER_ADMIN`：`ALL`
   - `STORE_ADMIN`：`STORE`
   - `STORE_MANAGER`：`STORE`

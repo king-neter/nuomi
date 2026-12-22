@@ -63,11 +63,11 @@ uni-page-head .uni-page-head {
   transform: translateX(-50%);
 }
 
-/* 使用自定义胶囊 TabBar 时隐藏 H5 原生底部 TabBar */
-uni-tabbar,
-.uni-tabbar-bottom,
-.uni-placeholder {
-  display: none !important;
+/* H5 原生底部 TabBar 居中适配移动端视口 */
+.uni-tabbar-bottom {
+  max-width: 480px;
+  left: 50% !important;
+  transform: translateX(-50%);
 }
 /* #endif */
 </style>

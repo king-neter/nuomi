@@ -3,7 +3,6 @@ import { AuditsPage } from '../pages/AuditsPage';
 import { DailiesPage } from '../pages/DailiesPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { DictsPage } from '../pages/DictsPage';
-import { ImportsPage } from '../pages/ImportsPage';
 import { MenusPage } from '../pages/MenusPage';
 import { ReportsPage } from '../pages/ReportsPage';
 import { ReviewsPage } from '../pages/ReviewsPage';
@@ -19,7 +18,6 @@ export const ADMIN_COMPONENT_REGISTRY: Readonly<Record<string, ComponentType>> =
     'admin.dashboard': DashboardPage,
     'admin.dailies': DailiesPage,
     'admin.reviews': ReviewsPage,
-    'admin.imports': ImportsPage,
     'admin.reports': ReportsPage,
     'admin.users': UsersPage,
     'admin.roles': RolesPage,

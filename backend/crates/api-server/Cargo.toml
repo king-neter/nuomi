@@ -17,7 +17,6 @@ nbs-auth.workspace = true
 nbs-business.workspace = true
 nbs-common.workspace = true
 nbs-dict.workspace = true
-nbs-excel.workspace = true
 nbs-menu.workspace = true
 nbs-rbac.workspace = true
 nbs-user.workspace = true

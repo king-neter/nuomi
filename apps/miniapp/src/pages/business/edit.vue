@@ -9,7 +9,6 @@ import {
   updateDailyRecord,
   type StoreDto,
 } from '@/api/business';
-import CustomTabBar from '@/custom-tab-bar/index.vue';
 import { LOGIN_PAGE_PATH } from '@/router/pageRegistry';
 import { useAuthStore } from '@/stores/auth';
 import { useBusinessContextStore } from '@/stores/business';
@@ -492,9 +491,6 @@ function openLogin(): void {
       </view>
     </template>
 
-    <!-- #ifdef H5 -->
-    <CustomTabBar active-path="/pages/business/edit" />
-    <!-- #endif -->
   </view>
 </template>
 

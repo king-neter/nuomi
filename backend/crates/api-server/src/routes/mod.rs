@@ -11,7 +11,6 @@ pub mod auth;
 pub mod business;
 pub mod dashboard;
 pub mod dicts;
-pub mod excel;
 pub mod health;
 pub mod me;
 pub mod menus;
@@ -80,19 +79,6 @@ pub fn v1_router() -> Router<AppState> {
             "/business/corrections/{id}/reject",
             post(business::reject_correction),
         )
-        // Excel imports & exports
-        .route(
-            "/imports",
-            get(excel::list_imports).post(excel::upload_import),
-        )
-        .route("/imports/{id}", get(excel::get_import))
-        .route("/imports/{id}/validate", post(excel::validate_import))
-        .route("/imports/{id}/preview", get(excel::preview_import))
-        .route("/imports/{id}/confirm", post(excel::confirm_import))
-        .route("/imports/{id}/cancel", post(excel::cancel_import))
-        .route("/exports/template", get(excel::export_template))
-        .route("/exports/daily", get(excel::export_daily))
-        .route("/exports/monthly", get(excel::export_monthly))
         // Reports
         .route("/reports/monthly", get(reports::get_monthly_report))
         .route("/reports/overview", get(reports::get_overview_report))

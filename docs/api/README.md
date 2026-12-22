@@ -29,10 +29,9 @@
 | `MenuType` | `DIRECTORY` / `MENU` / `PAGE` / `ACTION` | `nbs-menu` |
 | `DailyStatus` | `DRAFT` / `PENDING_REVIEW` / `REJECTED` / `APPROVED` / `LOCKED` | `nbs-workflow` / `nbs-business` |
 | `ReviewAction` | `SUBMIT` / `APPROVE` / `REJECT` / `WITHDRAW` / `LOCK` / `UNLOCK` | `nbs-workflow` |
-| `DailySourceType` | `MINI_PROGRAM` / `EXCEL_IMPORT` / `ADMIN_WEB` / `SYSTEM_CALCULATION` | `nbs-business` |
+  - `DailySourceType`：`MINI_PROGRAM` / `ADMIN_WEB` / `SYSTEM_CALCULATION`
 | `HistoricalVerificationStatus` | `NOT_HISTORICAL` / `PENDING_VERIFICATION` / `VERIFIED` / `REJECTED` | `nbs-business` |
-| `ImportBatchStatus` | `UPLOADED` / `PARSING` / `VALIDATED` / `HAS_ERRORS` / `HAS_CONFLICTS` / `READY_TO_CONFIRM` / `CONFIRMED` / `CANCELLED` / `FAILED` | Excel 导入（NBS-012） |
-| `ImportMode` | `INSERT_ONLY` / `UPDATE_NON_CONFLICT` / `RECONCILE_ONLY` | Excel 导入（NBS-012） |
+
 
 ## 待确认项（`TODO(NBS-010)`）
 

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import CustomTabBar from '@/custom-tab-bar/index.vue';
 import { useAuthStore } from '@/stores/auth';
 
 interface Props {
@@ -17,8 +16,8 @@ interface Props {
 withDefaults(defineProps<Props>(), {
   componentKey: undefined,
   permissionCodes: () => [],
-  badgeText: '待 NBS-010 确认',
-  noticeText: '需待 NBS-010 确认真实 Excel 字段与口径后开放录入/审核/报表',
+  badgeText: '功能规划中',
+  noticeText: '当前模块尚未开放，请通过管理后台或营业日报页面操作',
   tabBarPath: undefined,
   showBack: true,
 });
@@ -127,12 +126,6 @@ function handleGoHome(): void {
       </view>
     </view>
 
-    <!-- #ifdef H5 -->
-    <CustomTabBar
-      v-if="tabBarPath"
-      :active-path="tabBarPath"
-    />
-    <!-- #endif -->
   </view>
 </template>
 

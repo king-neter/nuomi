@@ -9,7 +9,6 @@ export type DailyRecordStatus =
 
 export type DailySourceType =
   | 'MINI_PROGRAM'
-  | 'EXCEL_IMPORT'
   | 'ADMIN_WEB'
   | 'SYSTEM_CALCULATION';
 

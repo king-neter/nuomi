@@ -68,7 +68,6 @@ const GROUP_LABELS: Record<string, string> = {
   'system:menu': '系统管理 · 菜单',
   'system:dict': '系统管理 · 字典管理',
   'business:daily': '经营业务 · 日报',
-  'business:excel': '经营业务 · Excel 导入导出',
   'business:report': '经营业务 · 经营报表',
   'business:purchase': '经营业务 · 采购',
   'business:inventory': '经营业务 · 库存盘点',

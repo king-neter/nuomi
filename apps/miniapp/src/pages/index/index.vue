@@ -3,12 +3,11 @@ import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { fetchBusinessOverview, type BusinessOverviewDto } from '@/api/business';
 import { ApiError } from '@/api/client';
-import CustomTabBar from '@/custom-tab-bar/index.vue';
 import { LOGIN_PAGE_PATH, navigateByComponentKey } from '@/router/pageRegistry';
 import { useAuthStore } from '@/stores/auth';
 import { useBusinessContextStore } from '@/stores/business';
 import { useDashboardStore } from '@/stores/dashboard';
-import { useMenuStore } from '@/stores/menu';
+import { useMenuStore, type MiniappEntryItem } from '@/stores/menu';
 import {
   DEFAULT_BUSINESS_MONTH,
   calcDisplayRatioPercent,
@@ -17,6 +16,7 @@ import {
   formatMonthLabel,
   formatPercent,
   isNegativeDecimal,
+  shiftMonth,
 } from '@/utils/business';
 import { getMenuVisualMeta, isServiceHealthy } from '@/utils/display';
 
@@ -32,7 +32,11 @@ const activeMonth = computed(() => businessCtx.selectedMonth || DEFAULT_BUSINESS
 
 const dbHealthy = computed(() => isServiceHealthy(dashboardStore.summary?.databaseStatus));
 const redisHealthy = computed(() => isServiceHealthy(dashboardStore.summary?.redisStatus));
-const dynamicMenus = computed(() => menuStore.flatEntryMenus);
+// 首页、个人中心属于底部默认固定导航，不作为动态业务菜单重复渲染
+const FIXED_NAV_KEYS = new Set(['mini.home', 'mini.profile']);
+const dynamicMenus = computed<MiniappEntryItem[]>(() =>
+  menuStore.flatEntryMenus.filter((item: MiniappEntryItem) => !FIXED_NAV_KEYS.has(item.componentKey)),
+);
 
 const heroStoreName = computed(() => {
   if (overview.value?.storeName) {
@@ -154,6 +158,20 @@ function handleOpenMenu(componentKey: string): void {
   }
 }
 
+function handleShiftMonth(delta: number): void {
+  const next = shiftMonth(activeMonth.value, delta);
+  businessCtx.setMonth(next);
+  void loadOverview();
+}
+
+function openMyRecords(): void {
+  uni.navigateTo({ url: '/pages/business/my-records' });
+}
+
+function openDailyDetail(id: string): void {
+  uni.navigateTo({ url: `/pages/business/detail?id=${encodeURIComponent(id)}` });
+}
+
 function openReview(): void {
   uni.navigateTo({ url: '/pages/business/review' });
 }
@@ -164,7 +182,7 @@ function openReport(): void {
 
 function openEntry(): void {
   businessCtx.requestCreateDaily();
-  uni.switchTab({ url: '/pages/business/edit' });
+  uni.navigateTo({ url: '/pages/business/edit' });
 }
 
 function openLogin(): void {
@@ -182,8 +200,14 @@ function openProfile(): void {
     <view class="hero-card">
       <view class="hero-top">
         <view class="brand-chip">
-          <view class="brand-chip-dot" />
-          <text class="brand-chip-text">NBS 糯米电竞门店系统</text>
+          <view class="brand-logo-pill">
+            <image
+              class="brand-logo-mini"
+              src="/static/logo.png"
+              mode="aspectFit"
+            />
+          </view>
+          <text class="brand-chip-text">糯米电竞门店助手</text>
         </view>
         <text
           v-if="authStore.isAuthenticated"
@@ -227,7 +251,7 @@ function openProfile(): void {
         class="hero-guest"
       >
         <text class="guest-title">欢迎使用 NBS 移动端</text>
-        <text class="guest-desc">登录后查看乐活街店真实营业概览、日报录入、店长审核与经营月报。</text>
+        <text class="guest-desc">登录后查看门店真实营业概览、日报录入、店长审核与经营月报。</text>
         <button
           class="hero-login-btn"
           @tap="openLogin"
@@ -263,7 +287,21 @@ function openProfile(): void {
       <view class="section-header">
         <view class="section-title-group">
           <text class="section-title">营业概览</text>
-          <text class="month-chip">{{ formatMonthLabel(activeMonth) }}</text>
+          <view class="month-switcher">
+            <text
+              class="month-step"
+              @tap="handleShiftMonth(-1)"
+            >
+              ‹
+            </text>
+            <text class="month-chip">{{ formatMonthLabel(activeMonth) }}</text>
+            <text
+              class="month-step"
+              @tap="handleShiftMonth(1)"
+            >
+              ›
+            </text>
+          </view>
         </view>
         <view
           class="mini-action-btn"
@@ -354,6 +392,34 @@ function openProfile(): void {
           </view>
         </view>
 
+        <!-- 待审核日报速览 -->
+        <view
+          v-if="overview.pendingReviews && overview.pendingReviews.length > 0"
+          class="pending-list"
+        >
+          <view class="pending-list-head">
+            <text class="pending-list-title">待审核日报（{{ overview.pendingReviews.length }}）</text>
+            <text
+              class="pending-list-more"
+              @tap="openReview"
+            >
+              全部审核 ›
+            </text>
+          </view>
+          <view
+            v-for="row in overview.pendingReviews.slice(0, 3)"
+            :key="row.id"
+            class="pending-row"
+            @tap="openDailyDetail(row.id)"
+          >
+            <view class="pending-row-left">
+              <text class="pending-date">{{ row.businessDate }}</text>
+              <text class="pending-meta">{{ row.createdByName || '员工提交' }} · v{{ row.version }}</text>
+            </view>
+            <text class="pending-amount">{{ formatMoney(row.calculated.totalRevenue) }}</text>
+          </view>
+        </view>
+
         <!-- 快捷操作 -->
         <view class="quick-actions">
           <view
@@ -364,9 +430,20 @@ function openProfile(): void {
           </view>
           <view
             class="quick-btn"
+            @tap="openMyRecords"
+          >
+            <text class="quick-btn-text">我的记录</text>
+          </view>
+          <view
+            class="quick-btn"
             @tap="openReport"
           >
-            <text class="quick-btn-text">查看月报</text>
+            <image
+              class="quick-btn-icon"
+              src="/static/managercenter.png"
+              mode="aspectFit"
+            />
+            <text class="quick-btn-text">经营月报</text>
           </view>
         </view>
       </template>
@@ -478,9 +555,6 @@ function openProfile(): void {
       </view>
     </view>
 
-    <!-- #ifdef H5 -->
-    <CustomTabBar active-path="/pages/index/index" />
-    <!-- #endif -->
   </view>
 </template>
 
@@ -511,9 +585,108 @@ function openProfile(): void {
   display: flex;
   align-items: center;
   gap: 10rpx;
-  padding: 8rpx 16rpx;
-  background-color: rgba(255, 255, 255, 0.14);
+  padding: 6rpx 16rpx 6rpx 6rpx;
+  background-color: rgba(255, 255, 255, 0.16);
   border-radius: 999rpx;
+}
+
+.brand-logo-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48rpx;
+  height: 44rpx;
+  padding: 4rpx 6rpx;
+  background-color: #ffffff;
+  border-radius: 999rpx;
+}
+
+.brand-logo-mini {
+  width: 100%;
+  height: 100%;
+}
+
+.month-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.month-step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36rpx;
+  height: 36rpx;
+  font-size: 28rpx;
+  line-height: 1;
+  color: #475569;
+  background-color: #f1f5f9;
+  border-radius: 999rpx;
+}
+
+.pending-list {
+  padding: 16rpx 18rpx;
+  margin-bottom: 16rpx;
+  background-color: #f8fafc;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 16rpx;
+}
+
+.pending-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.pending-list-title {
+  font-size: 23rpx;
+  font-weight: 700;
+  color: #334155;
+}
+
+.pending-list-more {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #1677ff;
+}
+
+.pending-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 0;
+  border-top: 1rpx solid #e2e8f0;
+}
+
+.pending-row-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.pending-date {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.pending-meta {
+  font-size: 20rpx;
+  color: #64748b;
+}
+
+.pending-amount {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #0b3b66;
+}
+
+.quick-btn-icon {
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 8rpx;
 }
 
 .brand-chip-dot {

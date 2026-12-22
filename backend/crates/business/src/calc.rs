@@ -1,7 +1,3 @@
-//! 乐活街店营业日报统一 Decimal 计算引擎（V1.2 第 9 节）
-//! 严禁使用 f32/f64 计算正式金额或比率。
-//! 网费收入现金按用户输入原样参与加法（支持正数/负数/零）。
-
 use rust_decimal::Decimal;
 use rust_decimal::RoundingStrategy;
 use serde::{Deserialize, Serialize};

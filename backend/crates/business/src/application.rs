@@ -541,7 +541,6 @@ impl BusinessService {
             .as_str()
         {
             "MINI_PROGRAM" => "MINI_PROGRAM",
-            "EXCEL_IMPORT" => "EXCEL_IMPORT",
             "SYSTEM_CALCULATION" => "SYSTEM_CALCULATION",
             _ => "ADMIN_WEB",
         };
@@ -1298,11 +1297,10 @@ impl ReportService {
             .map_err(|_| AppError::Internal {
                 request_id: rid.clone(),
             })?;
-        let store_name = store.as_ref().map_or_else(
-            || "糯米电竞（乐活街店）".to_owned(),
-            |s| s.store_name.clone(),
-        );
-        let seat_count = store.as_ref().map_or(75, |s| s.seat_count);
+        let store_name = store
+            .as_ref()
+            .map_or_else(String::new, |s| s.store_name.clone());
+        let seat_count = store.as_ref().map_or(0, |s| s.seat_count);
 
         let rows = DailyRepository::list_by_month(db, start, end)
             .await

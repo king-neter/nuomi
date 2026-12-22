@@ -13,7 +13,7 @@ info:
     - 响应与请求通过 `x-request-id` 头传递链路追踪 ID，并在错误体 `ErrorBody.requestId` 中回显。
     - 菜单可见性与 API 授权分离；每个受保护接口均通过自定义扩展字段 `x-permission` 标注所需权限编码，最终由后端强制执行认证、权限、数据范围与状态机校验。
     - 所有列表排序字段仅允许各接口声明的白名单值，禁止将任意客户端字符串拼接至 SQL。
-    - 尚未取得原始 Excel 及真实系统导出样本确认的指标、分类明细与计算口径均显式标记 `TODO(NBS-010)`，严禁前端或调用方猜测财务公式。
+    - 所有金额与衍生经营指标均由 Rust 后端使用 `Decimal` 计算并返回，前端严禁自行做正式财务计算。
   license:
     name: UNLICENSED
     identifier: LicenseRef-Proprietary
@@ -37,10 +37,6 @@ tags:
     description: PC 与小程序动态菜单管理
   - name: BusinessDaily
     description: 每日经营数据录入、审核、驳回、撤回与更正申请
-  - name: Imports
-    description: Excel 上传、校验、预览、冲突确认与取消
-  - name: Exports
-    description: 日报与月报 Excel 导出（含公式注入防护）
   - name: Reports
     description: 正式经营报表（仅汇总已审核通过/已锁定或已核验历史数据）
 
@@ -1152,295 +1148,6 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /imports:
-    post:
-      tags: [Imports]
-      operationId: uploadImportBatch
-      summary: 上传 Excel 并创建导入批次
-      description: |
-        默认仅接受 `.xlsx`，不执行宏、不信任未验证的公式缓存值；原件写入受控存储并计算 SHA-256。
-        `importType` 与 `sourceSystem` 的生产模板映射待 `TODO(NBS-010)` 取得真实导出样本后确定。
-      x-permission: business:excel:upload
-      parameters:
-        - $ref: "#/components/parameters/RequestIdHeader"
-        - $ref: "#/components/parameters/IdempotencyKeyHeader"
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required: [file, storeId, importType, sourceSystem]
-              properties:
-                file:
-                  type: string
-                  format: binary
-                storeId:
-                  type: string
-                  format: uuid
-                importType:
-                  type: string
-                  description: "TODO(NBS-010): 真实业务导入批次类型枚举待原始 Excel 确认"
-                sourceSystem:
-                  type: string
-                  description: "TODO(NBS-010): 上机计费系统 / 商品收银系统来源标识待样本确认"
-      responses:
-        "201":
-          description: 批次创建成功
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ImportBatchSummary"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "413":
-          $ref: "#/components/responses/PayloadTooLarge"
-    get:
-      tags: [Imports]
-      operationId: listImportBatches
-      summary: 导入批次列表
-      description: "排序白名单 `sortBy`: `createdAt`, `confirmedAt`, `status`。"
-      x-permission: business:excel:validate
-      parameters:
-        - $ref: "#/components/parameters/RequestIdHeader"
-        - $ref: "#/components/parameters/Page"
-        - $ref: "#/components/parameters/PageSize"
-        - $ref: "#/components/parameters/StoreIdQuery"
-        - name: status
-          in: query
-          schema:
-            $ref: "#/components/schemas/ImportBatchStatus"
-        - name: sortBy
-          in: query
-          schema:
-            type: string
-            enum: [createdAt, confirmedAt, status]
-            default: createdAt
-        - $ref: "#/components/parameters/SortOrder"
-      responses:
-        "200":
-          description: 分页批次列表
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/PageResponseMeta"
-                  - type: object
-                    required: [items]
-                    properties:
-                      items:
-                        type: array
-                        items:
-                          $ref: "#/components/schemas/ImportBatchSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /imports/{id}:
-    get:
-      tags: [Imports]
-      operationId: getImportBatch
-      summary: 导入批次详情
-      x-permission: business:excel:validate
-      parameters:
-        - $ref: "#/components/parameters/UuidPathId"
-        - $ref: "#/components/parameters/RequestIdHeader"
-      responses:
-        "200":
-          description: 批次详情
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ImportBatchSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  /imports/{id}/validate:
-    post:
-      tags: [Imports]
-      operationId: validateImportBatch
-      summary: 触发解析、字段映射与冲突校验
-      x-permission: business:excel:validate
-      parameters:
-        - $ref: "#/components/parameters/UuidPathId"
-        - $ref: "#/components/parameters/RequestIdHeader"
-      responses:
-        "200":
-          description: 校验完成后的批次状态
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ImportBatchSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
-  /imports/{id}/preview:
-    get:
-      tags: [Imports]
-      operationId: previewImportBatch
-      summary: 预览导入行、校验错误与冲突对比
-      description: 冲突行展示原值、导入值与来源，不自动覆盖、不自动相加。
-      x-permission: business:excel:validate
-      parameters:
-        - $ref: "#/components/parameters/UuidPathId"
-        - $ref: "#/components/parameters/RequestIdHeader"
-        - $ref: "#/components/parameters/Page"
-        - $ref: "#/components/parameters/PageSize"
-      responses:
-        "200":
-          description: 预览行分页结果
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/PageResponseMeta"
-                  - type: object
-                    required: [items]
-                    properties:
-                      items:
-                        type: array
-                        items:
-                          $ref: "#/components/schemas/ImportRowPreview"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-
-  /imports/{id}/confirm:
-    post:
-      tags: [Imports]
-      operationId: confirmImportBatch
-      summary: 授权确认导入并事务写入
-      description: 具备幂等控制；导入失败不得留下半批正式数据。
-      x-permission: business:excel:confirm
-      parameters:
-        - $ref: "#/components/parameters/UuidPathId"
-        - $ref: "#/components/parameters/RequestIdHeader"
-        - $ref: "#/components/parameters/IdempotencyKeyHeader"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ConfirmImportRequest"
-      responses:
-        "200":
-          description: 确认完成后的批次状态
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ImportBatchSummary"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
-  /imports/{id}/cancel:
-    post:
-      tags: [Imports]
-      operationId: cancelImportBatch
-      summary: 取消未确认的导入批次
-      x-permission: business:excel:confirm
-      parameters:
-        - $ref: "#/components/parameters/UuidPathId"
-        - $ref: "#/components/parameters/RequestIdHeader"
-      responses:
-        "200":
-          description: 已取消
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ImportBatchSummary"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-
-  /exports/daily:
-    get:
-      tags: [Exports]
-      operationId: exportDailyReport
-      summary: 导出日报 Excel
-      description: 对以 `=`, `+`, `-`, `@` 开头的文本执行公式注入转义。仅包含正式有效数据。
-      x-permission: business:excel:export
-      parameters:
-        - $ref: "#/components/parameters/RequestIdHeader"
-        - $ref: "#/components/parameters/StoreIdQuery"
-        - $ref: "#/components/parameters/DateFromQuery"
-        - $ref: "#/components/parameters/DateToQuery"
-      responses:
-        "200":
-          description: XLSX 文件流
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-
-  /exports/monthly:
-    get:
-      tags: [Exports]
-      operationId: exportMonthlyReport
-      summary: 导出月报 Excel
-      description: 对以 `=`, `+`, `-`, `@` 开头的文本执行公式注入转义。仅汇总正式有效数据。
-      x-permission: business:excel:export
-      parameters:
-        - $ref: "#/components/parameters/RequestIdHeader"
-        - $ref: "#/components/parameters/StoreIdQuery"
-        - name: month
-          in: query
-          required: true
-          schema:
-            type: string
-            pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
-            example: "2026-12"
-      responses:
-        "200":
-          description: XLSX 文件流
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
 
   /reports/overview:
     get:
@@ -1804,7 +1511,7 @@ components:
 
     DailySourceType:
       type: string
-      enum: [MINI_PROGRAM, EXCEL_IMPORT, ADMIN_WEB, SYSTEM_CALCULATION]
+      enum: [MINI_PROGRAM, ADMIN_WEB, SYSTEM_CALCULATION]
 
     AdjustmentStatus:
       type: string
@@ -1813,23 +1520,6 @@ components:
     HistoricalVerificationStatus:
       type: string
       enum: [NOT_HISTORICAL, PENDING_VERIFICATION, VERIFIED, REJECTED]
-
-    ImportBatchStatus:
-      type: string
-      enum:
-        - UPLOADED
-        - PARSING
-        - VALIDATED
-        - HAS_ERRORS
-        - HAS_CONFLICTS
-        - READY_TO_CONFIRM
-        - CONFIRMED
-        - CANCELLED
-        - FAILED
-
-    ImportMode:
-      type: string
-      enum: [INSERT_ONLY, UPDATE_NON_CONFLICT, RECONCILE_ONLY]
 
     PasswordLoginRequest:
       type: object
@@ -2261,7 +1951,7 @@ components:
 
     DailyRevenueItemInput:
       type: object
-      description: "TODO(NBS-010): 收入分类编码字典及同分类是否允许多行规则待原始 Excel 确认。"
+      description: "收入分类编码字典及同分类是否允许多行规则以业务方确认口径为准。"
       required: [categoryCode, amount, sourceType]
       properties:
         categoryCode:
@@ -2286,16 +1976,11 @@ components:
               format: uuid
             categoryNameSnapshot:
               type: string
-            sourceImportRowId:
-              type: string
-              format: uuid
-              nullable: true
 
     DailyMetrics:
       type: object
       description: |
-        基础字段来自设计基线第 4.6 节。
-        TODO(NBS-010): 其余扩展指标、空值/零值/退款处理及衍生计算指标公式必须待原始 Excel 确认后补充，禁止猜测。
+        基础字段来自设计基线第 4.6 节，衍生指标由后端 Rust `Decimal` 统一计算。
       properties:
         onlineCount:
           type: integer
@@ -2508,122 +2193,9 @@ components:
           format: date-time
           nullable: true
 
-    ImportBatchSummary:
-      type: object
-      required: [id, fileName, fileHash, storeId, totalRows, validRows, errorRows, conflictRows, status, createdAt]
-      properties:
-        id:
-          type: string
-          format: uuid
-        fileName:
-          type: string
-        fileHash:
-          type: string
-          description: 原文件 SHA-256 哈希
-        importType:
-          type: string
-          description: "TODO(NBS-010)"
-        sourceSystem:
-          type: string
-          description: "TODO(NBS-010)"
-        storeId:
-          type: string
-          format: uuid
-        dateFrom:
-          type: string
-          format: date
-          nullable: true
-        dateTo:
-          type: string
-          format: date
-          nullable: true
-        totalRows:
-          type: integer
-          minimum: 0
-        validRows:
-          type: integer
-          minimum: 0
-        errorRows:
-          type: integer
-          minimum: 0
-        conflictRows:
-          type: integer
-          minimum: 0
-        status:
-          $ref: "#/components/schemas/ImportBatchStatus"
-        createdAt:
-          type: string
-          format: date-time
-        confirmedAt:
-          type: string
-          format: date-time
-          nullable: true
-
-    ImportRowPreview:
-      type: object
-      required: [id, sheetName, rowNumber, rawData, status]
-      properties:
-        id:
-          type: string
-          format: uuid
-        sheetName:
-          type: string
-        rowNumber:
-          type: integer
-          minimum: 1
-        rawData:
-          type: object
-          description: "TODO(NBS-010): 真实源表格列名待样本确认"
-        normalizedData:
-          type: object
-          nullable: true
-          description: "TODO(NBS-010): 标准化目标字段映射待样本确认"
-        validationErrors:
-          type: array
-          items:
-            type: object
-            properties:
-              column:
-                type: string
-              message:
-                type: string
-        conflictData:
-          type: object
-          nullable: true
-          description: 冲突字段原值、导入值与来源对比快照
-        status:
-          type: string
-
-    ConfirmImportRequest:
-      type: object
-      required: [mode]
-      properties:
-        mode:
-          $ref: "#/components/schemas/ImportMode"
-        reason:
-          type: string
-          maxLength: 500
-        resolutions:
-          type: array
-          description: 冲突行人工裁决结果
-          items:
-            type: object
-            required: [rowId, decision, reason]
-            properties:
-              rowId:
-                type: string
-                format: uuid
-              decision:
-                type: string
-                enum: [KEEP_EXISTING, USE_IMPORTED, SKIP]
-              reason:
-                type: string
-                minLength: 1
-                maxLength: 500
-
     OverviewReport:
       type: object
-      description: "TODO(NBS-010): 正式汇总指标与收入分类构成待原始 Excel 与公式字典确认，禁止猜测。"
+      description: "正式汇总指标由后端 Rust `Decimal` 计算。"
       required: [dateFrom, dateTo, includedDailyCount]
       properties:
         storeId:
@@ -2646,7 +2218,7 @@ components:
 
     DailyReportSummary:
       type: object
-      description: "TODO(NBS-010): 正式日报汇总字段与收入分类明细待原始 Excel 与公式字典确认。"
+      description: "正式日报汇总字段与收入分类明细由后端统一返回。"
       required: [dailyId, storeId, businessDate, status]
       properties:
         dailyId:
@@ -2667,7 +2239,7 @@ components:
 
     MonthlyReportSummary:
       type: object
-      description: "TODO(NBS-010): 正式月报汇总指标与公式口径待原始 Excel 与公式字典确认。"
+      description: "正式月报汇总指标由后端统一计算。"
       required: [month, includedDailyCount]
       properties:
         storeId:
@@ -2687,7 +2259,7 @@ components:
 
     TrendPoint:
       type: object
-      description: "TODO(NBS-010): 趋势指标集合与计算规则待原始 Excel 与公式字典确认。"
+      description: "趋势指标由后端统一返回。"
       required: [businessDate]
       properties:
         businessDate:

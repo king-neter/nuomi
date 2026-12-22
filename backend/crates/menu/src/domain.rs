@@ -1,12 +1,3 @@
-//! NBS 双端动态菜单领域规则（NBS-009，设计基线 V1.2 第 4.5、7、15.4 节）。
-//!
-//! **重要安全边界：菜单可见性与 API 授权分离。**
-//! 本模块构建的菜单树仅用于控制 React 管理后台与 uni-app 小程序的导航展示，
-//! 绝对不能替代后端 API 的认证、权限编码与数据范围强制校验。
-//!
-//! 此外，`component_key` 只能引用前端构建产物中已静态注册的本地白名单标识；
-//! 任何未知 `component_key` 均会被拒绝并写入 `rejected_entries` 供服务端审计记录。
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -64,7 +55,7 @@ impl MenuType {
     }
 }
 
-/// 设计基线第 7.3 节约定的小程序静态页面标识参考白名单。
+/// 小程序静态页面标识参考白名单。
 pub const DEFAULT_MINIAPP_COMPONENT_KEYS: [&str; 6] = [
     "mini.home",
     "mini.daily.edit",

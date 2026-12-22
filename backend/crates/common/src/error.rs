@@ -3,7 +3,7 @@ use axum::response::{IntoResponse, Response};
 use http::StatusCode;
 use serde::Serialize;
 
-/// 统一 API 错误响应结构（NBS V1.2 第 10.1 节）
+/// 统一 API 错误响应结构
 /// 严禁在 message 中暴露 SQL、堆栈或密钥。
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

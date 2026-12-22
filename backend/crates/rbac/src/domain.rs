@@ -1,14 +1,7 @@
-//! NBS RBAC 与数据范围领域规则（NBS-007，设计基线 V1.2 第 4.4、6、15.3 节）。
-//!
-//! 关键安全原则：
-//! - 菜单可见性与 API 授权分离；后端每个受保护接口必须强制执行本模块授权校验。
-//! - `DataScope::Custom` 未实现时必须明确拒绝（fail-closed），不得静默扩大权限。
-//! - 授权缓存失效或不可用时必须回源数据库，不得默认放行。
-
 use std::collections::BTreeSet;
 use std::fmt;
 
-/// 权限编码常量（第 6.1 节全部 32 项，统一格式 `模块:资源:动作`）。
+/// 权限编码常量（统一格式 `模块:资源:动作`）。
 pub mod permissions {
     pub const SYSTEM_USER_LIST: &str = "system:user:list";
     pub const SYSTEM_USER_CREATE: &str = "system:user:create";
@@ -34,16 +27,12 @@ pub mod permissions {
     pub const BUSINESS_DAILY_APPROVE: &str = "business:daily:approve";
     pub const BUSINESS_DAILY_REJECT: &str = "business:daily:reject";
     pub const BUSINESS_DAILY_CORRECT: &str = "business:daily:correct";
-    pub const BUSINESS_EXCEL_UPLOAD: &str = "business:excel:upload";
-    pub const BUSINESS_EXCEL_VALIDATE: &str = "business:excel:validate";
-    pub const BUSINESS_EXCEL_CONFIRM: &str = "business:excel:confirm";
-    pub const BUSINESS_EXCEL_EXPORT: &str = "business:excel:export";
     pub const BUSINESS_REPORT_DAILY: &str = "business:report:daily";
     pub const BUSINESS_REPORT_MONTHLY: &str = "business:report:monthly";
     pub const BUSINESS_PURCHASE_CREATE: &str = "business:purchase:create";
     pub const BUSINESS_INVENTORY_MANAGE: &str = "business:inventory:manage";
 
-    pub const ALL: [&str; 32] = [
+    pub const ALL: [&str; 28] = [
         SYSTEM_USER_LIST,
         SYSTEM_USER_CREATE,
         SYSTEM_USER_UPDATE,
@@ -68,10 +57,6 @@ pub mod permissions {
         BUSINESS_DAILY_APPROVE,
         BUSINESS_DAILY_REJECT,
         BUSINESS_DAILY_CORRECT,
-        BUSINESS_EXCEL_UPLOAD,
-        BUSINESS_EXCEL_VALIDATE,
-        BUSINESS_EXCEL_CONFIRM,
-        BUSINESS_EXCEL_EXPORT,
         BUSINESS_REPORT_DAILY,
         BUSINESS_REPORT_MONTHLY,
         BUSINESS_PURCHASE_CREATE,
@@ -241,7 +226,7 @@ fn is_valid_segment(segment: &str) -> bool {
         .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
 }
 
-/// 判断是否为系统预置的 32 个标准权限编码之一。
+/// 判断是否为系统预置的标准权限编码之一。
 pub fn is_known_permission_code(code: &str) -> bool {
     permissions::ALL.contains(&code)
 }
@@ -370,10 +355,10 @@ mod tests {
     }
 
     #[test]
-    fn all_32_permission_codes_are_unique_and_valid() {
-        assert_eq!(permissions::ALL.len(), 32);
+    fn all_permission_codes_are_unique_and_valid() {
+        assert_eq!(permissions::ALL.len(), 28);
         let unique: BTreeSet<&str> = permissions::ALL.iter().copied().collect();
-        assert_eq!(unique.len(), 32);
+        assert_eq!(unique.len(), 28);
 
         for code in permissions::ALL {
             assert_eq!(validate_permission_code(code), Ok(()), "code={code}");

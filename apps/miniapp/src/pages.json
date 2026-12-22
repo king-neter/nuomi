@@ -50,7 +50,6 @@
     }
   ],
   "tabBar": {
-    "custom": true,
     "color": "#64748b",
     "selectedColor": "#1677ff",
     "backgroundColor": "#ffffff",
@@ -58,23 +57,21 @@
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "首页"
-      },
-      {
-        "pagePath": "pages/business/edit",
-        "text": "录入"
-      },
-      {
-        "pagePath": "pages/business/my-records",
-        "text": "记录"
+        "text": "首页",
+        "iconPath": "static/home1.png",
+        "selectedIconPath": "static/home.png"
       },
       {
         "pagePath": "pages/report/index",
-        "text": "报表"
+        "text": "报表",
+        "iconPath": "static/managercenter2.png",
+        "selectedIconPath": "static/managercenter.png"
       },
       {
         "pagePath": "pages/user/index",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "static/personcenter3.png",
+        "selectedIconPath": "static/personcenter.png"
       }
     ]
   },

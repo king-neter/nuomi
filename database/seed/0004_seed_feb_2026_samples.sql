@@ -2,7 +2,7 @@
 -- NBS 2026-02 真实核验样本数据（幂等）
 -- 来源: 用户提供的《糯米电竞（乐活街店）店营业数据报表》截图
 -- 说明: 仅写入已完成逐笔算术核验的 4 天代表性样本（含负数现金 -59.00 与待审核单），
---       其余日期请在取得原 .xlsx 文件后通过导入功能批量校准入库。
+--       其余日期通过管理后台或小程序录入。
 -- =============================================================================
 
 DO $$
@@ -25,7 +25,7 @@ BEGIN
     created_by, submitted_by, submitted_at, approved_by, approved_at
   )
   VALUES (
-    v_store_id, DATE '2026-02-01', 'APPROVED', 2, 'EXCEL_IMPORT',
+    v_store_id, DATE '2026-02-01', 'APPROVED', 2, 'ADMIN_WEB',
     '2026-02 报表截图第 1 行核验样本（逐项勾稽一致）',
     v_admin_id, v_admin_id, TIMESTAMPTZ '2026-02-02 09:00:00+08',
     v_admin_id, TIMESTAMPTZ '2026-02-02 10:00:00+08'
@@ -92,7 +92,7 @@ BEGIN
     created_by, submitted_by, submitted_at, approved_by, approved_at
   )
   VALUES (
-    v_store_id, DATE '2026-02-20', 'APPROVED', 2, 'EXCEL_IMPORT',
+    v_store_id, DATE '2026-02-20', 'APPROVED', 2, 'ADMIN_WEB',
     '2026-02 报表截图第 18 行核验样本（含负数网费现金 -59.00）',
     v_admin_id, v_admin_id, TIMESTAMPTZ '2026-02-21 09:00:00+08',
     v_admin_id, TIMESTAMPTZ '2026-02-21 10:00:00+08'
@@ -126,7 +126,7 @@ BEGIN
     created_by, submitted_by, submitted_at, approved_by, approved_at
   )
   VALUES (
-    v_store_id, DATE '2026-02-28', 'APPROVED', 2, 'EXCEL_IMPORT',
+    v_store_id, DATE '2026-02-28', 'APPROVED', 2, 'ADMIN_WEB',
     '2026-02 报表截图末行（2月28日）核验样本',
     v_admin_id, v_admin_id, TIMESTAMPTZ '2026-03-01 09:00:00+08',
     v_admin_id, TIMESTAMPTZ '2026-03-01 10:00:00+08'

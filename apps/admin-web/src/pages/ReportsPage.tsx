@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DownloadOutlined, ReloadOutlined, WarningOutlined } from '@ant-design/icons';
+import { ReloadOutlined, WarningOutlined } from '@ant-design/icons';
 import {
   Alert,
-  App,
   Button,
   Card,
   Col,
@@ -22,11 +21,8 @@ import {
   type DailyRecordDto,
   type MonthlyReportResponse,
 } from '../api/business';
-import { downloadMonthlyExport } from '../api/excel';
 import { MoneyText } from '../components/MoneyText';
 import { MonthSelector } from '../components/MonthSelector';
-import { PERMISSIONS } from '../permissions/registry';
-import { useAuth } from '../stores/authContext';
 import {
   DEFAULT_BUSINESS_MONTH,
   formatInteger,
@@ -39,27 +35,10 @@ import { getErrorMessage } from '../utils/format';
 import '../styles/business.css';
 
 export function ReportsPage() {
-  const { message } = App.useApp();
-  const { hasPermission } = useAuth();
-  const canExport = hasPermission(PERMISSIONS.BUSINESS_EXCEL_EXPORT);
-
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
   const [report, setReport] = useState<MonthlyReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const handleExportMonthly = async () => {
-    setExporting(true);
-    try {
-      const name = await downloadMonthlyExport(month);
-      message.success(`已导出月报：${name}`);
-    } catch (err) {
-      message.error(getErrorMessage(err, '导出月报 Excel 失败'));
-    } finally {
-      setExporting(false);
-    }
-  };
 
   const loadReport = useCallback(async (targetMonth: string) => {
     setLoading(true);
@@ -469,21 +448,12 @@ export function ReportsPage() {
           </Space>
           <div>
             <Typography.Text type="secondary">
-              仿原 Excel 多级分组表头台账，底部高亮月度合计行，负数以红字醒目标注（单位：元 / 人次 / 小时）
+              多级分组表头台账，底部高亮月度合计行，负数以红字醒目标注（单位：元 / 人次 / 小时）
             </Typography.Text>
           </div>
         </div>
         <Space wrap>
           <MonthSelector value={month} onChange={setMonth} />
-          {canExport && (
-            <Button
-              icon={<DownloadOutlined />}
-              loading={exporting}
-              onClick={() => void handleExportMonthly()}
-            >
-              导出 Excel
-            </Button>
-          )}
           <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void loadReport(month)}>
             刷新
           </Button>

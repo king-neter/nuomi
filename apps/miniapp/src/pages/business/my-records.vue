@@ -3,7 +3,6 @@ import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { fetchDailyList, type DailyRecordDto } from '@/api/business';
 import { ApiError } from '@/api/client';
-import CustomTabBar from '@/custom-tab-bar/index.vue';
 import { LOGIN_PAGE_PATH } from '@/router/pageRegistry';
 import { useAuthStore } from '@/stores/auth';
 import { useBusinessContextStore } from '@/stores/business';
@@ -106,7 +105,7 @@ function openDetail(id: string): void {
 
 function openCreate(): void {
   businessCtx.requestCreateDaily();
-  uni.switchTab({ url: '/pages/business/edit' });
+  uni.navigateTo({ url: '/pages/business/edit' });
 }
 
 function openLogin(): void {
@@ -292,7 +291,7 @@ function hasNegativeAlert(item: DailyRecordDto): boolean {
 
           <view class="record-foot">
             <text class="foot-meta">
-              {{ item.storeName || '乐活街店' }} · 版本 v{{ item.version }}
+              {{ item.storeName || '-' }} · 版本 v{{ item.version }}
             </text>
             <text class="foot-link">查看详情 ›</text>
           </view>
@@ -300,9 +299,6 @@ function hasNegativeAlert(item: DailyRecordDto): boolean {
       </view>
     </template>
 
-    <!-- #ifdef H5 -->
-    <CustomTabBar active-path="/pages/business/my-records" />
-    <!-- #endif -->
   </view>
 </template>
 

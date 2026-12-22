@@ -3,6 +3,7 @@
 
 use axum::Json;
 use axum::extract::{Query, State};
+use chrono::Utc;
 use nbs_business::application::{
     MonthlyReportResponse, OverviewResponse, ReportService, TrendPointDto,
 };
@@ -35,7 +36,9 @@ pub async fn get_monthly_report(
         "business:daily:list",
     ])?;
     let db = state.require_db(auth_user.request_id.clone())?;
-    let month = query.month.unwrap_or_else(|| "2026-02".to_owned());
+    let month = query
+        .month
+        .unwrap_or_else(|| Utc::now().format("%Y-%m").to_string());
     Ok(Json(
         ReportService::get_monthly(db, &month, auth_user.request_id).await?,
     ))
@@ -47,7 +50,9 @@ pub async fn get_overview_report(
     Query(query): Query<MonthQuery>,
 ) -> Result<Json<OverviewResponse>, AppError> {
     let db = state.require_db(auth_user.request_id.clone())?;
-    let month = query.month.unwrap_or_else(|| "2026-02".to_owned());
+    let month = query
+        .month
+        .unwrap_or_else(|| Utc::now().format("%Y-%m").to_string());
     Ok(Json(
         ReportService::get_overview(db, &month, auth_user.request_id).await?,
     ))
@@ -59,7 +64,9 @@ pub async fn get_trends_report(
     Query(query): Query<MonthQuery>,
 ) -> Result<Json<TrendsResponse>, AppError> {
     let db = state.require_db(auth_user.request_id.clone())?;
-    let month = query.month.unwrap_or_else(|| "2026-02".to_owned());
+    let month = query
+        .month
+        .unwrap_or_else(|| Utc::now().format("%Y-%m").to_string());
     let overview = ReportService::get_overview(db, &month, auth_user.request_id).await?;
     Ok(Json(TrendsResponse {
         month,

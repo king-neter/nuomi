@@ -1,16 +1,60 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
-import CustomTabBar from '@/custom-tab-bar/index.vue';
+import { PERMISSIONS } from '@/permissions/registry';
 import { LOGIN_PAGE_PATH } from '@/router/pageRegistry';
 import { useAuthStore } from '@/stores/auth';
+import { useBusinessContextStore } from '@/stores/business';
 import { useDashboardStore } from '@/stores/dashboard';
 import { useMenuStore } from '@/stores/menu';
-import { formatDateTime } from '@/utils/display';
+import { formatDateTime, isServiceHealthy } from '@/utils/display';
 
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
 const dashboardStore = useDashboardStore();
+const businessCtx = useBusinessContextStore();
+
+const showPermissions = ref(false);
+const canReview = computed(
+  () =>
+    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE) ||
+    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_REJECT),
+);
+const dbHealthy = computed(() => isServiceHealthy(dashboardStore.summary?.databaseStatus));
+const redisHealthy = computed(() => isServiceHealthy(dashboardStore.summary?.redisStatus));
+
+const groupedPermissions = computed(() => {
+  const groups = new Map<string, string[]>();
+  for (const code of authStore.permissions) {
+    const key = code.split(':')[0] || 'other';
+    const label = key === 'system' ? '系统管理权限' : key === 'business' ? '经营业务权限' : '其他权限';
+    const list = groups.get(label) ?? [];
+    list.push(code);
+    groups.set(label, list);
+  }
+  return Array.from(groups.entries()).map(([label, codes]) => ({ label, codes }));
+});
+
+function openHome(): void {
+  uni.switchTab({ url: '/pages/index/index' });
+}
+
+function openEntry(): void {
+  businessCtx.requestCreateDaily();
+  uni.navigateTo({ url: '/pages/business/edit' });
+}
+
+function openMyRecords(): void {
+  uni.navigateTo({ url: '/pages/business/my-records' });
+}
+
+function openReport(): void {
+  uni.switchTab({ url: '/pages/report/index' });
+}
+
+function openReview(): void {
+  uni.navigateTo({ url: '/pages/business/review' });
+}
 
 const formattedLastLogin = computed(() => formatDateTime(authStore.user?.lastLoginAt));
 const statusLabel = computed(() => {
@@ -97,10 +141,14 @@ function handleLogout(): void {
       v-if="!authStore.isAuthenticated"
       class="guest-card"
     >
-      <view class="guest-avatar">
-        <text class="guest-avatar-text">◎</text>
+      <view class="guest-avatar guest-logo-wrap">
+        <image
+          class="guest-logo-img"
+          src="/static/logo.png"
+          mode="aspectFit"
+        />
       </view>
-      <text class="guest-title">尚未登录</text>
+      <text class="guest-title">欢迎来到糯米电竞</text>
       <text class="guest-desc">登录后可查看个人资料、角色列表、所属门店、拥有权限数及实时菜单版本。</text>
       <button
         class="primary-btn"
@@ -112,8 +160,17 @@ function handleLogout(): void {
 
     <template v-else>
       <view class="profile-hero">
-        <view class="avatar">
-          <text class="avatar-text">{{ authStore.displayName.slice(0, 1) }}</text>
+        <image
+          class="hero-watermark"
+          src="/static/logo.png"
+          mode="aspectFit"
+        />
+        <view class="avatar avatar-brand">
+          <image
+            class="avatar-icon"
+            src="/static/personcenter.png"
+            mode="aspectFit"
+          />
         </view>
         <view class="profile-info">
           <view class="name-row">
@@ -156,6 +213,64 @@ function handleLogout(): void {
         </view>
       </view>
 
+      <!-- 常用工作台快捷入口 -->
+      <view class="shortcut-card">
+        <text class="section-title">常用工作台</text>
+        <view class="shortcut-grid">
+          <view
+            class="shortcut-tile"
+            @tap="openHome"
+          >
+            <image
+              class="shortcut-icon"
+              src="/static/home.png"
+              mode="aspectFit"
+            />
+            <text class="shortcut-label">营业首页</text>
+          </view>
+          <view
+            class="shortcut-tile"
+            @tap="openEntry"
+          >
+            <view class="shortcut-glyph-wrap edit">
+              <text class="shortcut-glyph">✎</text>
+            </view>
+            <text class="shortcut-label">录入日报</text>
+          </view>
+          <view
+            class="shortcut-tile"
+            @tap="openMyRecords"
+          >
+            <view class="shortcut-glyph-wrap records">
+              <text class="shortcut-glyph">▤</text>
+            </view>
+            <text class="shortcut-label">提交记录</text>
+          </view>
+          <view
+            class="shortcut-tile"
+            @tap="openReport"
+          >
+            <image
+              class="shortcut-icon"
+              src="/static/managercenter.png"
+              mode="aspectFit"
+            />
+            <text class="shortcut-label">经营月报</text>
+          </view>
+        </view>
+        <view
+          v-if="canReview"
+          class="review-bar"
+          @tap="openReview"
+        >
+          <view class="review-bar-left">
+            <text class="review-bar-title">店长审核工作台</text>
+            <text class="review-bar-desc">审批员工提交的每日经营数据</text>
+          </view>
+          <text class="review-bar-arrow">›</text>
+        </view>
+      </view>
+
       <view class="info-card">
         <text class="section-title">账号与权限详情</text>
         <view class="info-row">
@@ -192,6 +307,67 @@ function handleLogout(): void {
         </view>
       </view>
 
+      <!-- 授权权限明细（可展开查看） -->
+      <view class="info-card">
+        <view
+          class="collapse-head"
+          @tap="showPermissions = !showPermissions"
+        >
+          <text class="section-title no-margin">已授权权限（{{ authStore.permissions.length }}）</text>
+          <text class="collapse-toggle">{{ showPermissions ? '收起 ▲' : '展开 ▼' }}</text>
+        </view>
+        <view
+          v-if="showPermissions"
+          class="perm-groups"
+        >
+          <view
+            v-for="group in groupedPermissions"
+            :key="group.label"
+            class="perm-group"
+          >
+            <text class="perm-group-title">{{ group.label }}（{{ group.codes.length }}）</text>
+            <view class="perm-chips">
+              <text
+                v-for="code in group.codes"
+                :key="code"
+                class="perm-chip"
+              >
+                {{ code }}
+              </text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 服务状态与版本信息 -->
+      <view class="info-card system-card">
+        <view class="brand-foot-row">
+          <image
+            class="brand-foot-logo"
+            src="/static/logo.png"
+            mode="aspectFit"
+          />
+          <view class="brand-foot-meta">
+            <text class="brand-foot-name">糯米电竞门店管理系统</text>
+            <text class="brand-foot-ver">移动端 v0.1.0</text>
+          </view>
+          <view class="health-dots">
+            <text
+              class="health-badge"
+              :class="dbHealthy ? 'ok' : 'warn'"
+            >
+              DB
+            </text>
+            <text
+              class="health-badge"
+              :class="redisHealthy ? 'ok' : 'warn'"
+            >
+              Redis
+            </text>
+          </view>
+        </view>
+      </view>
+
       <view
         v-if="authStore.error || menuStore.error"
         class="error-box"
@@ -216,9 +392,6 @@ function handleLogout(): void {
       </view>
     </template>
 
-    <!-- #ifdef H5 -->
-    <CustomTabBar active-path="/pages/user/index" />
-    <!-- #endif -->
   </view>
 </template>
 
@@ -286,7 +459,23 @@ function handleLogout(): void {
   border: none;
 }
 
+.guest-logo-wrap {
+  width: 164rpx;
+  height: 136rpx;
+  padding: 16rpx;
+  background-color: #f8fafc;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 32rpx;
+}
+
+.guest-logo-img {
+  width: 100%;
+  height: 100%;
+}
+
 .profile-hero {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 24rpx;
@@ -295,6 +484,225 @@ function handleLogout(): void {
   background: linear-gradient(135deg, #0b3b66 0%, #1652a8 55%, #1677ff 100%);
   border-radius: 28rpx;
   box-shadow: 0 14rpx 34rpx rgba(22, 82, 168, 0.22);
+}
+
+.hero-watermark {
+  position: absolute;
+  right: -18rpx;
+  bottom: -14rpx;
+  width: 170rpx;
+  height: 140rpx;
+  opacity: 0.14;
+  filter: invert(1);
+  pointer-events: none;
+}
+
+.avatar-brand {
+  padding: 16rpx;
+  background-color: rgba(255, 255, 255, 0.94);
+}
+
+.avatar-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.shortcut-card {
+  padding: 26rpx 24rpx;
+  margin-bottom: 20rpx;
+  background-color: #ffffff;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 24rpx;
+  box-shadow: 0 6rpx 20rpx rgba(15, 23, 42, 0.04);
+}
+
+.shortcut-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 8rpx;
+}
+
+.shortcut-tile {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18rpx 8rpx;
+  background-color: #f8fafc;
+  border-radius: 18rpx;
+}
+
+.shortcut-icon {
+  width: 48rpx;
+  height: 48rpx;
+}
+
+.shortcut-glyph-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 14rpx;
+}
+
+.shortcut-glyph-wrap.edit {
+  color: #1677ff;
+  background-color: #eff6ff;
+}
+
+.shortcut-glyph-wrap.records {
+  color: #0f766e;
+  background-color: #f0fdfa;
+}
+
+.shortcut-glyph {
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.shortcut-label {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #334155;
+}
+
+.review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 20rpx;
+  margin-top: 18rpx;
+  background: linear-gradient(135deg, #eff6ff 0%, #e0eeff 100%);
+  border: 1rpx solid #bfdbfe;
+  border-radius: 16rpx;
+}
+
+.review-bar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.review-bar-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #0b3b66;
+}
+
+.review-bar-desc {
+  font-size: 21rpx;
+  color: #475569;
+}
+
+.review-bar-arrow {
+  font-size: 36rpx;
+  color: #1677ff;
+}
+
+.collapse-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-title.no-margin {
+  margin-bottom: 0;
+}
+
+.collapse-toggle {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #1677ff;
+}
+
+.perm-groups {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.perm-group-title {
+  display: block;
+  margin-bottom: 8rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #475569;
+}
+
+.perm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.perm-chip {
+  padding: 4rpx 12rpx;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 20rpx;
+  color: #1d4ed8;
+  background-color: #eff6ff;
+  border: 1rpx solid #bfdbfe;
+  border-radius: 8rpx;
+}
+
+.system-card {
+  padding: 20rpx 24rpx;
+}
+
+.brand-foot-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.brand-foot-logo {
+  width: 64rpx;
+  height: 54rpx;
+}
+
+.brand-foot-meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+}
+
+.brand-foot-name {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.brand-foot-ver {
+  font-size: 20rpx;
+  color: #64748b;
+}
+
+.health-dots {
+  display: flex;
+  gap: 8rpx;
+}
+
+.health-badge {
+  padding: 4rpx 12rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  border-radius: 999rpx;
+}
+
+.health-badge.ok {
+  color: #15803d;
+  background-color: #dcfce7;
+}
+
+.health-badge.warn {
+  color: #b45309;
+  background-color: #fef3c7;
 }
 
 .avatar {

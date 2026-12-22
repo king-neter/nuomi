@@ -1,6 +1,11 @@
 import type { DailyRawInputDto, DailyRecordDto } from '../api/business';
 
-export const DEFAULT_BUSINESS_MONTH = '2026-02';
+function getCurrentYearMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export const DEFAULT_BUSINESS_MONTH = getCurrentYearMonth();
 
 export interface DailyStatusMeta {
   label: string;
@@ -27,7 +32,6 @@ export const DAILY_STATUS_OPTIONS = [
 export const SOURCE_TYPE_LABELS: Readonly<Record<string, string>> = Object.freeze({
   ADMIN_WEB: '管理后台',
   MINI_PROGRAM: '微信小程序',
-  EXCEL_IMPORT: 'Excel 导入',
 });
 
 export const REVIEW_ACTION_LABELS: Readonly<Record<string, string>> = Object.freeze({

@@ -62,8 +62,12 @@ function handleBackHome(): void {
 <template>
   <view class="login-page">
     <view class="brand-banner">
-      <view class="brand-logo">
-        <text class="brand-logo-text">NBS</text>
+      <view class="brand-logo brand-logo-img-wrap">
+        <image
+          class="brand-logo-img"
+          src="/static/logo.png"
+          mode="aspectFit"
+        />
       </view>
       <text class="brand-title">糯米电竞门店系统</text>
       <text class="brand-subtitle">统一身份认证 · 真实后端 API 直连</text>
@@ -176,6 +180,21 @@ function handleBackHome(): void {
   border: 2rpx solid rgba(255, 255, 255, 0.4);
   border-radius: 32rpx;
   box-shadow: 0 12rpx 30rpx rgba(15, 23, 42, 0.22);
+}
+
+.brand-logo-img-wrap {
+  padding: 12rpx 18rpx;
+  width: 148rpx;
+  height: 124rpx;
+  background-color: #ffffff;
+  border: none;
+  border-radius: 28rpx;
+  box-shadow: 0 12rpx 28rpx rgba(11, 59, 102, 0.28);
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
 }
 
 .brand-logo-text {

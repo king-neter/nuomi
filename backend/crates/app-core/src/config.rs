@@ -25,8 +25,6 @@ pub struct AppConfig {
     pub jwt_access_ttl_seconds: u64,
     pub jwt_refresh_ttl_seconds: u64,
     pub cors_allowed_origins: Vec<String>,
-    pub upload_dir: String,
-    pub max_upload_size_mb: u64,
     pub log_filter: String,
     pub bootstrap_admin_user: Option<String>,
     pub bootstrap_admin_password: Option<String>,
@@ -55,8 +53,6 @@ impl fmt::Debug for AppConfig {
             .field("jwt_access_ttl_seconds", &self.jwt_access_ttl_seconds)
             .field("jwt_refresh_ttl_seconds", &self.jwt_refresh_ttl_seconds)
             .field("cors_allowed_origins", &self.cors_allowed_origins)
-            .field("upload_dir", &self.upload_dir)
-            .field("max_upload_size_mb", &self.max_upload_size_mb)
             .field("log_filter", &self.log_filter)
             .field(
                 "bootstrap_admin_password",
@@ -91,14 +87,6 @@ impl AppConfig {
                 .parse::<u16>()
                 .map_err(|e| ConfigError::Invalid {
                     name: "APP_PORT",
-                    reason: e.to_string(),
-                })?;
-
-        let max_upload_size_mb =
-            get_or("MAX_UPLOAD_SIZE_MB", "20")
-                .parse::<u64>()
-                .map_err(|e| ConfigError::Invalid {
-                    name: "MAX_UPLOAD_SIZE_MB",
                     reason: e.to_string(),
                 })?;
 
@@ -137,8 +125,6 @@ impl AppConfig {
             jwt_access_ttl_seconds,
             jwt_refresh_ttl_seconds,
             cors_allowed_origins,
-            upload_dir: get_or("UPLOAD_DIR", "./storage/uploads"),
-            max_upload_size_mb,
             log_filter: get_or("RUST_LOG", "info,tower_http=info"),
             bootstrap_admin_user: get_opt("NBS_BOOTSTRAP_ADMIN_USER"),
             bootstrap_admin_password: get_opt("NBS_BOOTSTRAP_ADMIN_PASSWORD"),
@@ -161,7 +147,6 @@ mod tests {
         assert_eq!(cfg.app_env, "development");
         assert_eq!(cfg.app_host, "127.0.0.1");
         assert_eq!(cfg.app_port, 8080);
-        assert_eq!(cfg.max_upload_size_mb, 20);
         assert_eq!(cfg.jwt_access_ttl_seconds, 900);
         assert_eq!(cfg.bind_addr(), "127.0.0.1:8080");
     }

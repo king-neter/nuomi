@@ -1,7 +1,3 @@
-//! NBS 认证与会话领域规则（NBS-006，设计基线 V1.2 第 4.3、13 节）。
-//!
-//! 本模块仅包含纯 Rust 领域类型与策略函数，不包含密钥、密码哈希算法实现或 I/O。
-
 use std::fmt;
 
 /// 用户账户状态（对应 `users.status`）。
@@ -145,7 +141,7 @@ pub const fn is_temporarily_locked(
 
 /// 校验已有会话访问受保护资源时的账户状态。
 ///
-/// 禁用或锁定中的用户立即拒绝（对应设计基线第 13、15.3 节）。
+/// 禁用或锁定中的用户立即拒绝。
 pub fn ensure_session_active(status: UserStatus) -> Result<(), AuthDomainError> {
     match status {
         UserStatus::Active => Ok(()),

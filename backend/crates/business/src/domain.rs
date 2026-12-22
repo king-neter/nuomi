@@ -1,16 +1,9 @@
-//! NBS 营业经营数据领域基础模型（NBS-011，设计基线 V1.2 第 4.6、5.1、9、15.2 节）。
-//!
-//! **重要约束（TODO(NBS-010)）：**
-//! 在取得原始营业 Excel 及计费/收银系统真实导出样本前，本模块**不实现、不猜测**
-//! 任何财务计算公式、收入分类字典或扩展经营指标口径。
-
 use std::fmt;
 
 /// 经营明细数据来源类型（对应 `daily_revenue_items.source_type`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DailySourceType {
     MiniProgram,
-    ExcelImport,
     AdminWeb,
     SystemCalculation,
 }
@@ -19,7 +12,6 @@ impl DailySourceType {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MiniProgram => "MINI_PROGRAM",
-            Self::ExcelImport => "EXCEL_IMPORT",
             Self::AdminWeb => "ADMIN_WEB",
             Self::SystemCalculation => "SYSTEM_CALCULATION",
         }
@@ -28,7 +20,6 @@ impl DailySourceType {
     pub fn parse(raw: &str) -> Result<Self, BusinessDomainError> {
         match raw {
             "MINI_PROGRAM" => Ok(Self::MiniProgram),
-            "EXCEL_IMPORT" => Ok(Self::ExcelImport),
             "ADMIN_WEB" => Ok(Self::AdminWeb),
             "SYSTEM_CALCULATION" => Ok(Self::SystemCalculation),
             other => Err(BusinessDomainError::InvalidSourceType(other.to_owned())),
@@ -233,7 +224,6 @@ mod tests {
     fn source_type_round_trip() {
         for source in [
             DailySourceType::MiniProgram,
-            DailySourceType::ExcelImport,
             DailySourceType::AdminWeb,
             DailySourceType::SystemCalculation,
         ] {

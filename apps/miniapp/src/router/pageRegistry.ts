@@ -22,8 +22,6 @@ export type MiniappComponentKey = keyof typeof MINIAPP_PAGE_REGISTRY;
  */
 export const REGISTERED_TAB_PATHS: ReadonlySet<string> = new Set([
   '/pages/index/index',
-  '/pages/business/edit',
-  '/pages/business/my-records',
   '/pages/report/index',
   '/pages/user/index',
 ]);

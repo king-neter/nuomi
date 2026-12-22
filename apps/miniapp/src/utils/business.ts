@@ -1,7 +1,12 @@
 import { ApiError } from '@/api/client';
 import type { DailyRawInputDto } from '@/api/business';
 
-export const DEFAULT_BUSINESS_MONTH = '2026-02';
+function getCurrentYearMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export const DEFAULT_BUSINESS_MONTH = getCurrentYearMonth();
 
 export interface StatusMeta {
   label: string;
@@ -55,7 +60,6 @@ export function getStatusMeta(status: string | null | undefined): StatusMeta {
 
 const SOURCE_TYPE_LABEL_MAP: Record<string, string> = {
   MINI_PROGRAM: '小程序录入',
-  EXCEL_IMPORT: 'Excel 导入',
   ADMIN_WEB: '管理后台',
   SYSTEM_CALCULATION: '系统计算',
 };
