@@ -198,6 +198,13 @@ function hasNegativeAlert(item: DailyRecordDto): boolean {
 function isPending(item: DailyRecordDto): boolean {
   return item.status.toUpperCase() === 'PENDING_REVIEW';
 }
+
+function canActOnItem(item: DailyRecordDto): boolean {
+  if (!isPending(item) || !authStore.canReviewDaily) {
+    return false;
+  }
+  return !(item.submittedBy && authStore.user?.id && item.submittedBy === authStore.user.id);
+}
 </script>
 
 <template>
@@ -216,7 +223,28 @@ function isPending(item: DailyRecordDto): boolean {
       </button>
     </view>
 
+    <view
+      v-else-if="!authStore.canReviewDaily && !authStore.isReadOnlyAdmin"
+      class="guest-card"
+    >
+      <text class="guest-title">当前角色无审核权限</text>
+      <text class="guest-desc">仅门店经营管理员与店长可审核或驳回填报记录。</text>
+    </view>
+
     <template v-else>
+      <view
+        v-if="authStore.isReadOnlyAdmin"
+        class="error-banner"
+        style="background-color: #fffbeb; border-color: #fde68a;"
+      >
+        <text
+          class="error-text"
+          style="color: #b45309;"
+        >
+          系统超级管理员仅限查看审核列表，不可执行通过或驳回操作。
+        </text>
+      </view>
+
       <!-- 顶部切换卡 -->
       <view class="top-card">
         <view class="seg-tabs">
@@ -394,7 +422,7 @@ function isPending(item: DailyRecordDto): boolean {
             >
               <text class="btn-link-text">详情</text>
             </view>
-            <template v-if="isPending(item)">
+            <template v-if="canActOnItem(item)">
               <button
                 class="op-btn reject"
                 :disabled="operatingId === item.id"
@@ -411,6 +439,12 @@ function isPending(item: DailyRecordDto): boolean {
                 通过
               </button>
             </template>
+            <text
+              v-else-if="isPending(item) && authStore.isReadOnlyAdmin"
+              class="meta-text"
+            >
+              只读查看
+            </text>
           </view>
         </view>
       </view>

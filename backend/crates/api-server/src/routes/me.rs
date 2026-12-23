@@ -3,8 +3,8 @@
 
 use axum::Json;
 use axum::extract::{Query, State};
-use nbs_common::AppError;
-use nbs_menu::application::{MeMenusResponse, MenuService};
+use common::AppError;
+use menu::application::{MeMenusResponse, MenuService};
 use serde::Deserialize;
 
 use crate::security::AuthUser;

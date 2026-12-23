@@ -1,39 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
-import { PERMISSIONS } from '@/permissions/registry';
 import { LOGIN_PAGE_PATH } from '@/router/pageRegistry';
 import { useAuthStore } from '@/stores/auth';
 import { useBusinessContextStore } from '@/stores/business';
 import { useDashboardStore } from '@/stores/dashboard';
 import { useMenuStore } from '@/stores/menu';
-import { formatDateTime, isServiceHealthy } from '@/utils/display';
+import { formatDateTime } from '@/utils/display';
 
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
 const dashboardStore = useDashboardStore();
 const businessCtx = useBusinessContextStore();
 
-const showPermissions = ref(false);
-const canReview = computed(
-  () =>
-    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE) ||
-    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_REJECT),
-);
-const dbHealthy = computed(() => isServiceHealthy(dashboardStore.summary?.databaseStatus));
-const redisHealthy = computed(() => isServiceHealthy(dashboardStore.summary?.redisStatus));
-
-const groupedPermissions = computed(() => {
-  const groups = new Map<string, string[]>();
-  for (const code of authStore.permissions) {
-    const key = code.split(':')[0] || 'other';
-    const label = key === 'system' ? '系统管理权限' : key === 'business' ? '经营业务权限' : '其他权限';
-    const list = groups.get(label) ?? [];
-    list.push(code);
-    groups.set(label, list);
-  }
-  return Array.from(groups.entries()).map(([label, codes]) => ({ label, codes }));
-});
+const canReview = computed(() => authStore.canReviewDaily);
 
 function openHome(): void {
   uni.switchTab({ url: '/pages/index/index' });
@@ -49,7 +29,7 @@ function openMyRecords(): void {
 }
 
 function openReport(): void {
-  uni.switchTab({ url: '/pages/report/index' });
+  uni.navigateTo({ url: '/pages/report/index' });
 }
 
 function openReview(): void {
@@ -76,7 +56,7 @@ onShow(() => {
   authStore.hydrateFromStorage();
   if (authStore.isAuthenticated) {
     void authStore.refreshProfile();
-    if (!dashboardStore.summary) {
+    if (authStore.canViewReports && !dashboardStore.summary) {
       void dashboardStore.refreshSummary();
     }
     if (menuStore.menuVersion === null) {
@@ -84,29 +64,6 @@ onShow(() => {
     }
   }
 });
-
-async function handleRefreshMenu(): Promise<void> {
-  if (!authStore.isAuthenticated) {
-    openLogin();
-    return;
-  }
-  const [menuOk] = await Promise.all([
-    menuStore.refreshMenus(),
-    authStore.refreshProfile(),
-    dashboardStore.refreshSummary(),
-  ]);
-  if (menuOk) {
-    uni.showToast({
-      title: `已刷新 v${menuStore.menuVersion ?? ''}`,
-      icon: 'success',
-    });
-  } else {
-    uni.showToast({
-      title: menuStore.error ?? '刷新失败',
-      icon: 'none',
-    });
-  }
-}
 
 function openLogin(): void {
   uni.navigateTo({ url: LOGIN_PAGE_PATH });
@@ -149,7 +106,7 @@ function handleLogout(): void {
         />
       </view>
       <text class="guest-title">欢迎来到糯米电竞</text>
-      <text class="guest-desc">登录后可查看个人资料、角色列表、所属门店、拥有权限数及实时菜单版本。</text>
+      <text class="guest-desc">登录后即可使用糯米电竞门店日常经营助手。</text>
       <button
         class="primary-btn"
         @tap="openLogin"
@@ -196,23 +153,6 @@ function handleLogout(): void {
         </view>
       </view>
 
-      <view class="stat-strip">
-        <view class="stat-cell">
-          <text class="stat-num">{{ authStore.permissions.length }}</text>
-          <text class="stat-label">拥有权限</text>
-        </view>
-        <view class="stat-divider" />
-        <view class="stat-cell">
-          <text class="stat-num">{{ menuStore.menuVersion !== null ? `v${menuStore.menuVersion}` : '-' }}</text>
-          <text class="stat-label">菜单版本</text>
-        </view>
-        <view class="stat-divider" />
-        <view class="stat-cell">
-          <text class="stat-num">{{ menuStore.flatEntryMenus.length }}</text>
-          <text class="stat-label">可用入口</text>
-        </view>
-      </view>
-
       <!-- 常用工作台快捷入口 -->
       <view class="shortcut-card">
         <text class="section-title">常用工作台</text>
@@ -229,24 +169,27 @@ function handleLogout(): void {
             <text class="shortcut-label">营业首页</text>
           </view>
           <view
+            v-if="authStore.canCreateDaily || authStore.isReadOnlyAdmin"
             class="shortcut-tile"
             @tap="openEntry"
           >
             <view class="shortcut-glyph-wrap edit">
               <text class="shortcut-glyph">✎</text>
             </view>
-            <text class="shortcut-label">录入日报</text>
+            <text class="shortcut-label">{{ authStore.isReadOnlyAdmin ? '录入预览' : '录入日报' }}</text>
           </view>
           <view
+            v-if="authStore.canViewRecords"
             class="shortcut-tile"
             @tap="openMyRecords"
           >
             <view class="shortcut-glyph-wrap records">
               <text class="shortcut-glyph">▤</text>
             </view>
-            <text class="shortcut-label">提交记录</text>
+            <text class="shortcut-label">填报记录</text>
           </view>
           <view
+            v-if="authStore.canViewReports"
             class="shortcut-tile"
             @tap="openReport"
           >
@@ -255,24 +198,24 @@ function handleLogout(): void {
               src="/static/managercenter.png"
               mode="aspectFit"
             />
-            <text class="shortcut-label">经营月报</text>
+            <text class="shortcut-label">统计报表</text>
           </view>
         </view>
         <view
-          v-if="canReview"
+          v-if="canReview || authStore.isReadOnlyAdmin"
           class="review-bar"
           @tap="openReview"
         >
           <view class="review-bar-left">
-            <text class="review-bar-title">店长审核工作台</text>
-            <text class="review-bar-desc">审批员工提交的每日经营数据</text>
+            <text class="review-bar-title">{{ authStore.isReadOnlyAdmin ? '审核列表（只读）' : '审核填报记录' }}</text>
+            <text class="review-bar-desc">{{ authStore.isReadOnlyAdmin ? '系统超级管理员仅限查看，不可操作数据' : '审批员工提交的每日经营数据' }}</text>
           </view>
           <text class="review-bar-arrow">›</text>
         </view>
       </view>
 
       <view class="info-card">
-        <text class="section-title">账号与权限详情</text>
+        <text class="section-title">账号信息</text>
         <view class="info-row">
           <text class="info-label">真实姓名</text>
           <text class="info-value">{{ authStore.user?.realName || '-' }}</text>
@@ -285,86 +228,16 @@ function handleLogout(): void {
           <text class="info-label">手机号</text>
           <text class="info-value">{{ authStore.user?.phone || '未绑定' }}</text>
         </view>
-        <view class="info-row">
+        <view
+          v-if="authStore.user?.storeName || dashboardStore.primaryStoreName"
+          class="info-row"
+        >
           <text class="info-label">所属门店</text>
-          <text class="info-value">{{ dashboardStore.primaryStoreName }}</text>
-        </view>
-        <view class="info-row">
-          <text class="info-label">角色编码</text>
-          <text class="info-value mono">
-            {{ (authStore.user?.roles ?? []).map((r) => r.roleCode).join(', ') || '-' }}
-          </text>
-        </view>
-        <view class="info-row">
-          <text class="info-label">权限版本</text>
-          <text class="info-value">
-            {{ authStore.permissionVersion !== null ? `v${authStore.permissionVersion}` : '-' }}
-          </text>
+          <text class="info-value">{{ authStore.user?.storeName || dashboardStore.primaryStoreName }}</text>
         </view>
         <view class="info-row no-border">
           <text class="info-label">最近登录</text>
           <text class="info-value">{{ formattedLastLogin }}</text>
-        </view>
-      </view>
-
-      <!-- 授权权限明细（可展开查看） -->
-      <view class="info-card">
-        <view
-          class="collapse-head"
-          @tap="showPermissions = !showPermissions"
-        >
-          <text class="section-title no-margin">已授权权限（{{ authStore.permissions.length }}）</text>
-          <text class="collapse-toggle">{{ showPermissions ? '收起 ▲' : '展开 ▼' }}</text>
-        </view>
-        <view
-          v-if="showPermissions"
-          class="perm-groups"
-        >
-          <view
-            v-for="group in groupedPermissions"
-            :key="group.label"
-            class="perm-group"
-          >
-            <text class="perm-group-title">{{ group.label }}（{{ group.codes.length }}）</text>
-            <view class="perm-chips">
-              <text
-                v-for="code in group.codes"
-                :key="code"
-                class="perm-chip"
-              >
-                {{ code }}
-              </text>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <!-- 服务状态与版本信息 -->
-      <view class="info-card system-card">
-        <view class="brand-foot-row">
-          <image
-            class="brand-foot-logo"
-            src="/static/logo.png"
-            mode="aspectFit"
-          />
-          <view class="brand-foot-meta">
-            <text class="brand-foot-name">糯米电竞门店管理系统</text>
-            <text class="brand-foot-ver">移动端 v0.1.0</text>
-          </view>
-          <view class="health-dots">
-            <text
-              class="health-badge"
-              :class="dbHealthy ? 'ok' : 'warn'"
-            >
-              DB
-            </text>
-            <text
-              class="health-badge"
-              :class="redisHealthy ? 'ok' : 'warn'"
-            >
-              Redis
-            </text>
-          </view>
         </view>
       </view>
 
@@ -376,13 +249,6 @@ function handleLogout(): void {
       </view>
 
       <view class="action-card">
-        <button
-          class="action-btn primary"
-          :loading="menuStore.loading"
-          @tap="handleRefreshMenu"
-        >
-          ↻ 刷新菜单与权限
-        </button>
         <button
           class="action-btn danger"
           @tap="handleLogout"

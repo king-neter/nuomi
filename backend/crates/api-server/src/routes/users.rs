@@ -1,13 +1,11 @@
 //! 用户管理路由（`GET/POST /users`、`PUT /users/{id}`、`PUT /users/{id}/status`、`PUT /users/{id}/roles`）。
-//! 业务逻辑委托给 `nbs_user::application::UserService`。
+//! 业务逻辑委托给 `user::application::UserService`。
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use nbs_common::AppError;
-use nbs_user::application::{
-    CreateUserCmd, UpdateUserCmd, UserItemDto, UserListResponse, UserService,
-};
+use common::AppError;
 use serde::Deserialize;
+use user::application::{CreateUserCmd, UpdateUserCmd, UserItemDto, UserListResponse, UserService};
 use uuid::Uuid;
 
 use crate::security::AuthUser;

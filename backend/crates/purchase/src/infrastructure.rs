@@ -1,1 +1,1 @@
-//! infrastructure layer placeholder for nbs-purchase.
+//! infrastructure layer placeholder for purchase.

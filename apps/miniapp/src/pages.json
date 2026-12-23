@@ -62,12 +62,6 @@
         "selectedIconPath": "static/home.png"
       },
       {
-        "pagePath": "pages/report/index",
-        "text": "报表",
-        "iconPath": "static/managercenter2.png",
-        "selectedIconPath": "static/managercenter.png"
-      },
-      {
         "pagePath": "pages/user/index",
         "text": "我的",
         "iconPath": "static/personcenter3.png",

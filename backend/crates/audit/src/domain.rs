@@ -1,1 +1,1 @@
-//! domain layer placeholder for nbs-audit.
+//! domain layer placeholder for audit.

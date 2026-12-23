@@ -1,6 +1,6 @@
-# NBS 数据库设计、迁移与 Seed 说明（NBS-003）
+# 数据库设计、迁移与 Seed 说明（-003）
 
-设计基线：[NBS_详细技术设计说明书_V1.2.md](../../NBS_详细技术设计说明书_V1.2.md)（第 4、5、6、7、8、10、12.4 节）
+设计基线：[详细技术设计说明书_V1.2.md](../../详细技术设计说明书_V1.2.md)（第 4、5、6、7、8、10、12.4 节）
 
 ## 1. 目录结构
 
@@ -11,7 +11,7 @@ database/
 │   └── 0002_init_business_and_import_tables.sql # P0 经营、审核、导入与审计表（9 张）
 ├── seed/
 │   └── 0001_seed_rbac_and_store.sql             # 幂等基础 Seed
-└── fixtures/                                    # 脱敏测试样例（待 NBS-010 后按需补充）
+└── fixtures/                                    # 脱敏测试样例（待-010 后按需补充）
 
 scripts/
 ├── db-migrate.sh                                # Linux / macOS / WSL2 / CI 迁移与 Seed 工具（LF）
@@ -36,21 +36,21 @@ scripts/
 
 ```bash
 # 方式一：通过 DATABASE_URL（严禁在日志中打印真实密码）
-export DATABASE_URL="postgres://nbs_dev:<password>@127.0.0.1:5432/nbs_dev"
+export DATABASE_URL="postgres://nuomi:<password>@127.0.0.1:5432/nuomi"
 ./scripts/db-migrate.sh --all           # 执行迁移 + Seed（默认）
 ./scripts/db-migrate.sh --migrate-only  # 仅执行迁移
 ./scripts/db-migrate.sh --seed-only     # 仅执行 Seed
 ./scripts/db-migrate.sh --status        # 查看已应用迁移清单
 
-# 方式二：直接进入 PostgreSQL 容器执行（使用非超级用户 nbs_dev）
-PGUSER=nbs_dev PGDATABASE=nbs_dev PGPASSWORD="<password>" \
-  ./scripts/db-migrate.sh --docker-container nbs-postgres --all
+# 方式二：直接进入 PostgreSQL 容器执行（使用非超级用户 nuomi）
+PGUSER=nuomi PGDATABASE=nuomi PGPASSWORD="<password>" \
+  ./scripts/db-migrate.sh --docker-container postgres --all
 ```
 
 ### Windows PowerShell
 
 ```powershell
-$env:DATABASE_URL = "postgres://nbs_dev:<password>@127.0.0.1:5432/nbs_dev"
+$env:DATABASE_URL = "postgres://nuomi:<password>@127.0.0.1:5432/nuomi"
 .\scripts\db-migrate.ps1 -Mode all
 .\scripts\db-migrate.ps1 -Mode status
 ```
@@ -124,7 +124,7 @@ $env:DATABASE_URL = "postgres://nbs_dev:<password>@127.0.0.1:5432/nbs_dev"
 
 ## 7. 待确认字段清单（红线）
 
-在取得原始 Excel 文件和上机计费/商品收银系统真实导出样本（NBS-010）前，以下内容**暂未建模或未设硬性业务约束**，不得臆测：
+在取得原始 Excel 文件和上机计费/商品收银系统真实导出样本（-010）前，以下内容**暂未建模或未设硬性业务约束**，不得臆测：
 
 1. `daily_metrics` 的其余原始指标字段（当前仅建 `online_count`、`online_duration`、`new_members`、`order_count`、`consumption_amount`）；
 2. 收入分类字典（网费、充值、赠送、团购、核销、平台结算、商品收入的精确定义与归集关系）；

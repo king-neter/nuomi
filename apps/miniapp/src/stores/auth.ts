@@ -10,9 +10,9 @@ import {
 import type { LoginResponseDto, UserProfileDto } from '@/api/types';
 
 const STORAGE_KEYS = {
-  accessToken: 'nbs_miniapp_access_token',
-  refreshToken: 'nbs_miniapp_refresh_token',
-  user: 'nbs_miniapp_user',
+  accessToken: 'miniapp_access_token',
+  refreshToken: 'miniapp_refresh_token',
+  user: 'miniapp_user',
 } as const;
 
 function readStorage(key: string): unknown {
@@ -82,7 +82,42 @@ export const useAuthStore = defineStore('miniapp-auth', () => {
   const roleNames = computed(() =>
     (user.value?.roles ?? []).map((role) => role.roleName || role.roleCode).filter(Boolean),
   );
+  const roleCodes = computed(() =>
+    (user.value?.roles ?? []).map((role) => role.roleCode).filter(Boolean),
+  );
   const primaryRoleName = computed(() => roleNames.value[0] ?? '');
+  const isReadOnlyAdmin = computed(() => roleCodes.value.includes('SUPER_ADMIN'));
+  const canCreateDaily = computed(
+    () => !isReadOnlyAdmin.value && permissions.value.includes('business:daily:create'),
+  );
+  const canUpdateDaily = computed(
+    () => !isReadOnlyAdmin.value && permissions.value.includes('business:daily:update'),
+  );
+  const canSubmitDaily = computed(
+    () => !isReadOnlyAdmin.value && permissions.value.includes('business:daily:submit'),
+  );
+  const canWithdrawDaily = computed(
+    () => !isReadOnlyAdmin.value && permissions.value.includes('business:daily:withdraw'),
+  );
+  const canReviewDaily = computed(
+    () =>
+      !isReadOnlyAdmin.value &&
+      (permissions.value.includes('business:daily:approve') ||
+        permissions.value.includes('business:daily:reject')),
+  );
+  const canViewReports = computed(
+    () =>
+      isReadOnlyAdmin.value ||
+      permissions.value.includes('business:report:daily') ||
+      permissions.value.includes('business:report:monthly'),
+  );
+  const canViewRecords = computed(
+    () =>
+      isReadOnlyAdmin.value ||
+      permissions.value.includes('business:daily:list') ||
+      permissions.value.includes('business:daily:approve') ||
+      canViewReports.value,
+  );
 
   function hydrateFromStorage(): void {
     if (initialized.value) {
@@ -206,7 +241,16 @@ export const useAuthStore = defineStore('miniapp-auth', () => {
     isAuthenticated,
     displayName,
     roleNames,
+    roleCodes,
     primaryRoleName,
+    isReadOnlyAdmin,
+    canCreateDaily,
+    canUpdateDaily,
+    canSubmitDaily,
+    canWithdrawDaily,
+    canReviewDaily,
+    canViewReports,
+    canViewRecords,
     hydrateFromStorage,
     persistSession,
     clearSession,

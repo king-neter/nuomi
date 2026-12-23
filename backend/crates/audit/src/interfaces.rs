@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-audit.
+//! interfaces layer placeholder for audit.

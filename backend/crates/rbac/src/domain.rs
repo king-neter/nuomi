@@ -78,10 +78,8 @@ pub mod roles {
     pub const STORE_ADMIN: &str = "STORE_ADMIN";
     pub const STORE_MANAGER: &str = "STORE_MANAGER";
     pub const EMPLOYEE: &str = "EMPLOYEE";
-    pub const FINANCE: &str = "FINANCE";
 
-    pub const SYSTEM_INITIAL: [&str; 5] =
-        [SUPER_ADMIN, STORE_ADMIN, STORE_MANAGER, EMPLOYEE, FINANCE];
+    pub const SYSTEM_INITIAL: [&str; 4] = [SUPER_ADMIN, STORE_ADMIN, STORE_MANAGER, EMPLOYEE];
 }
 
 /// 授权检查所需的账户状态。
@@ -184,10 +182,10 @@ impl std::error::Error for RbacError {}
 
 impl RbacError {
     /// 转换为统一 API 错误响应（禁止泄露内部授权配置细节）。
-    pub fn to_app_error(&self, request_id: Option<String>) -> nbs_common::AppError {
+    pub fn to_app_error(&self, request_id: Option<String>) -> common::AppError {
         match self {
             Self::InvalidPermissionCode(_) | Self::InvalidDataScope(_) => {
-                nbs_common::AppError::BadRequest {
+                common::AppError::BadRequest {
                     code: "RBAC_INVALID_PARAMETER".to_owned(),
                     message: self.to_string(),
                     request_id,
@@ -196,10 +194,10 @@ impl RbacError {
             Self::AccountInactive(_)
             | Self::PermissionDenied { .. }
             | Self::DataScopeDenied { .. }
-            | Self::UnsupportedDataScope => nbs_common::AppError::Forbidden { request_id },
+            | Self::UnsupportedDataScope => common::AppError::Forbidden { request_id },
             Self::ProtectedSystemRole { .. }
             | Self::RoleHasAssignedUsers { .. }
-            | Self::LastSuperAdminProtected => nbs_common::AppError::Conflict {
+            | Self::LastSuperAdminProtected => common::AppError::Conflict {
                 code: "RBAC_PROTECTED_CONSTRAINT".to_owned(),
                 message: self.to_string(),
                 request_id,
@@ -398,7 +396,7 @@ mod tests {
 
     #[test]
     fn system_roles_and_last_super_admin_are_protected() {
-        assert_eq!(roles::SYSTEM_INITIAL.len(), 5);
+        assert_eq!(roles::SYSTEM_INITIAL.len(), 4);
         for role_code in roles::SYSTEM_INITIAL {
             assert!(is_system_role_code(role_code));
             assert_eq!(

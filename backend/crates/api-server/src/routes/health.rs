@@ -29,7 +29,7 @@ pub async fn health_check(State(state): State<AppState>) -> Json<HealthResponse>
 
     let redis_status = match state.redis() {
         None => "disabled",
-        Some(mut conn) => match conn.get::<_, Option<String>>("__nbs_health_ping__").await {
+        Some(mut conn) => match conn.get::<_, Option<String>>("__health_ping__").await {
             Ok(_) => "ok",
             Err(_) => "error",
         },

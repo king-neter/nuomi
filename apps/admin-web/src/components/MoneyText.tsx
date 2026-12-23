@@ -19,7 +19,7 @@ export function MoneyText({
 
   return (
     <span
-      className={`nbs-tabular${negative ? ' nbs-negative' : ''}`}
+      className={`tabular${negative ? ' neg-valative' : ''}`}
       style={strong && !negative ? { fontWeight: 600 } : undefined}
     >
       {text}

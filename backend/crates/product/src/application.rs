@@ -1,1 +1,1 @@
-//! application layer placeholder for nbs-product.
+//! application layer placeholder for product.

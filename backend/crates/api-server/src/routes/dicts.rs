@@ -1,14 +1,14 @@
 //! 数据字典管理路由（`/dicts/types*`、`/dicts/items*`、`/dicts/data/{dictCode}`）。
-//! 维护字典类型与字典项（如 `yes_no`：`是=1`、`否=0`），业务逻辑委托给 `nbs_dict::application::DictService`。
+//! 维护字典类型与字典项（如 `yes_no`：`是=1`、`否=0`），业务逻辑委托给 `dict::application::DictService`。
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
-use http::StatusCode;
-use nbs_common::AppError;
-use nbs_dict::application::{
+use common::AppError;
+use dict::application::{
     CreateDictItemCmd, CreateDictTypeCmd, DictDataResponse, DictItemDto, DictItemListResponse,
     DictService, DictTypeDto, DictTypeListResponse, UpdateDictItemCmd, UpdateDictTypeCmd,
 };
+use http::StatusCode;
 use serde::Deserialize;
 use uuid::Uuid;
 

@@ -1,6 +1,6 @@
--- NBS-003 / 0002_init_business_and_import_tables.sql
+---003 / 0002_init_business_and_import_tables.sql
 -- P0 经营数据、审核更正、Excel 导入与操作审计表
--- 设计基线：NBS_详细技术设计说明书_V1.2.md 第 4.6 ~ 4.8 节、第 5 节、第 8 节
+-- 设计基线：详细技术设计说明书_V1.2.md 第 4.6 ~ 4.8 节、第 5 节、第 8 节
 -- 红线：未取得原始 Excel 样本前，不得猜测生产字段、退款规则或计算公式
 
 -- 1. Excel 导入批次表（置于 import_rows 之前以满足外键依赖）
@@ -128,7 +128,7 @@ CREATE TABLE IF NOT EXISTS import_field_mappings (
 
 CREATE INDEX IF NOT EXISTS idx_import_field_mappings_lookup ON import_field_mappings (source_system, template_code, enabled);
 
-COMMENT ON TABLE import_field_mappings IS 'Excel 导入字段映射表；取得真实样本前不得编造生产字段映射（NBS-010）';
+COMMENT ON TABLE import_field_mappings IS 'Excel 导入字段映射表；取得真实样本前不得编造生产字段映射（-010）';
 
 -- 5. 每日收入明细表
 CREATE TABLE IF NOT EXISTS daily_revenue_items (

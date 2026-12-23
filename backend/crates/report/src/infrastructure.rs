@@ -1,1 +1,1 @@
-//! infrastructure layer placeholder for nbs-report.
+//! infrastructure layer placeholder for report.

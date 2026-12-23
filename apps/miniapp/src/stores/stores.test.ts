@@ -105,12 +105,12 @@ describe('useAuthStore', () => {
     expect(authStore.roleNames).toEqual(['店长']);
     expect(authStore.hasPermission('business:daily:approve')).toBe(true);
     expect(authStore.permissionVersion).toBe(2);
-    expect(storage.setStorageSync).toHaveBeenCalledWith('nbs_miniapp_access_token', 'tok-access');
+    expect(storage.setStorageSync).toHaveBeenCalledWith('miniapp_access_token', 'tok-access');
 
     await authStore.logout();
     expect(authStore.isAuthenticated).toBe(false);
     expect(authStore.permissions).toEqual([]);
-    expect(storage.removeStorageSync).toHaveBeenCalledWith('nbs_miniapp_access_token');
+    expect(storage.removeStorageSync).toHaveBeenCalledWith('miniapp_access_token');
   });
 
   it('未输入账号或密码时拒绝发请求', async () => {

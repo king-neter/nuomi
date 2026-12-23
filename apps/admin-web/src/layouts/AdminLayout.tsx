@@ -168,7 +168,7 @@ export function AdminLayout() {
               fontWeight: 700,
             }}
           >
-            NBS
+           
           </div>
           {!collapsed && <span>糯米电竞后台</span>}
         </div>

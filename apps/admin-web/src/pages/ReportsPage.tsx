@@ -23,6 +23,8 @@ import {
 } from '../api/business';
 import { MoneyText } from '../components/MoneyText';
 import { MonthSelector } from '../components/MonthSelector';
+import { PERMISSIONS } from '../permissions/registry';
+import { useAuth } from '../stores/authContext';
 import {
   DEFAULT_BUSINESS_MONTH,
   formatInteger,
@@ -35,12 +37,21 @@ import { getErrorMessage } from '../utils/format';
 import '../styles/business.css';
 
 export function ReportsPage() {
+  const { hasPermission } = useAuth();
+  const canViewReports =
+    hasPermission(PERMISSIONS.BUSINESS_REPORT_DAILY) ||
+    hasPermission(PERMISSIONS.BUSINESS_REPORT_MONTHLY);
+
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
   const [report, setReport] = useState<MonthlyReportResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(canViewReports);
   const [error, setError] = useState<string | null>(null);
 
   const loadReport = useCallback(async (targetMonth: string) => {
+    if (!canViewReports) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -51,9 +62,12 @@ export function ReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canViewReports]);
 
   useEffect(() => {
+    if (!canViewReports) {
+      return;
+    }
     let active = true;
     fetchMonthlyReport(month)
       .then((res) => {
@@ -76,7 +90,7 @@ export function ReportsPage() {
     return () => {
       active = false;
     };
-  }, [month]);
+  }, [month, canViewReports]);
 
   const columns: ColumnsType<DailyRecordDto> = useMemo(
     () => [
@@ -86,7 +100,7 @@ export function ReportsPage() {
         key: 'businessDate',
         fixed: 'left',
         width: 118,
-        onHeaderCell: () => ({ className: 'nbs-grp-date' }),
+        onHeaderCell: () => ({ className: 'grp-date' }),
         render: (date: string, record) => {
           const anomalies = getDailyAnomalies(record);
           return (
@@ -103,14 +117,14 @@ export function ReportsPage() {
       },
       {
         title: '网费总收入',
-        onHeaderCell: () => ({ className: 'nbs-grp-net' }),
+        onHeaderCell: () => ({ className: 'grp-net' }),
         children: [
           {
             title: '第三方网费',
             key: 'netFeeThirdParty',
             align: 'right',
             width: 96,
-            onHeaderCell: () => ({ className: 'nbs-grp-net' }),
+            onHeaderCell: () => ({ className: 'grp-net' }),
             render: (_, r) => <MoneyText value={r.input.netFeeThirdParty} currency={false} />,
           },
           {
@@ -118,7 +132,7 @@ export function ReportsPage() {
             key: 'netFeeCash',
             align: 'right',
             width: 88,
-            onHeaderCell: () => ({ className: 'nbs-grp-net' }),
+            onHeaderCell: () => ({ className: 'grp-net' }),
             render: (_, r) => <MoneyText value={r.input.netFeeCash} currency={false} />,
           },
           {
@@ -126,8 +140,8 @@ export function ReportsPage() {
             key: 'netFeeOffline',
             align: 'right',
             width: 92,
-            className: 'nbs-col-subtotal',
-            onHeaderCell: () => ({ className: 'nbs-grp-net' }),
+            className: 'col-subtotal',
+            onHeaderCell: () => ({ className: 'grp-net' }),
             render: (_, r) => <MoneyText value={r.calculated.netFeeOffline} currency={false} strong />,
           },
           {
@@ -135,7 +149,7 @@ export function ReportsPage() {
             key: 'meituanAmount',
             align: 'right',
             width: 84,
-            onHeaderCell: () => ({ className: 'nbs-grp-net' }),
+            onHeaderCell: () => ({ className: 'grp-net' }),
             render: (_, r) => <MoneyText value={r.input.meituanAmount} currency={false} />,
           },
           {
@@ -143,7 +157,7 @@ export function ReportsPage() {
             key: 'douyinAmount',
             align: 'right',
             width: 84,
-            onHeaderCell: () => ({ className: 'nbs-grp-net' }),
+            onHeaderCell: () => ({ className: 'grp-net' }),
             render: (_, r) => <MoneyText value={r.input.douyinAmount} currency={false} />,
           },
           {
@@ -151,8 +165,8 @@ export function ReportsPage() {
             key: 'onlineGroupTotal',
             align: 'right',
             width: 92,
-            className: 'nbs-col-subtotal',
-            onHeaderCell: () => ({ className: 'nbs-grp-net' }),
+            className: 'col-subtotal',
+            onHeaderCell: () => ({ className: 'grp-net' }),
             render: (_, r) => <MoneyText value={r.calculated.onlineGroupTotal} currency={false} strong />,
           },
           {
@@ -160,22 +174,22 @@ export function ReportsPage() {
             key: 'netFeeTotal',
             align: 'right',
             width: 98,
-            className: 'nbs-col-subtotal',
-            onHeaderCell: () => ({ className: 'nbs-grp-net' }),
+            className: 'col-subtotal',
+            onHeaderCell: () => ({ className: 'grp-net' }),
             render: (_, r) => <MoneyText value={r.calculated.netFeeTotal} currency={false} strong />,
           },
         ],
       },
       {
         title: '商品收入',
-        onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+        onHeaderCell: () => ({ className: 'grp-goods' }),
         children: [
           {
             title: '泡面/烤肠/纸巾',
             key: 'noodleSausageTissue',
             align: 'right',
             width: 108,
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.input.noodleSausageTissue} currency={false} />,
           },
           {
@@ -183,7 +197,7 @@ export function ReportsPage() {
             key: 'snacks',
             align: 'right',
             width: 78,
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.input.snacks} currency={false} />,
           },
           {
@@ -191,7 +205,7 @@ export function ReportsPage() {
             key: 'fridgeDrinks',
             align: 'right',
             width: 88,
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.input.fridgeDrinks} currency={false} />,
           },
           {
@@ -199,7 +213,7 @@ export function ReportsPage() {
             key: 'homemadeGoods',
             align: 'right',
             width: 88,
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.input.homemadeGoods} currency={false} />,
           },
           {
@@ -207,8 +221,8 @@ export function ReportsPage() {
             key: 'normalGoodsTotal',
             align: 'right',
             width: 92,
-            className: 'nbs-col-subtotal',
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            className: 'col-subtotal',
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.calculated.normalGoodsTotal} currency={false} strong />,
           },
           {
@@ -216,7 +230,7 @@ export function ReportsPage() {
             key: 'errandCigaretteBetelnut',
             align: 'right',
             width: 98,
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.input.errandCigaretteBetelnut} currency={false} />,
           },
           {
@@ -224,7 +238,7 @@ export function ReportsPage() {
             key: 'riceNoodles',
             align: 'right',
             width: 88,
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.input.riceNoodles} currency={false} />,
           },
           {
@@ -232,7 +246,7 @@ export function ReportsPage() {
             key: 'teaWater',
             align: 'right',
             width: 78,
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.input.teaWater} currency={false} />,
           },
           {
@@ -240,7 +254,7 @@ export function ReportsPage() {
             key: 'prizeParkingVoucher',
             align: 'right',
             width: 94,
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.input.prizeParkingVoucher} currency={false} />,
           },
           {
@@ -248,23 +262,23 @@ export function ReportsPage() {
             key: 'goodsTotal',
             align: 'right',
             width: 96,
-            className: 'nbs-col-subtotal',
-            onHeaderCell: () => ({ className: 'nbs-grp-goods' }),
+            className: 'col-subtotal',
+            onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.calculated.goodsTotal} currency={false} strong />,
           },
         ],
       },
       {
         title: '营业收入情况',
-        onHeaderCell: () => ({ className: 'nbs-grp-revenue' }),
+        onHeaderCell: () => ({ className: 'grp-revenue' }),
         children: [
           {
             title: '总营业收入',
             key: 'totalRevenue',
             align: 'right',
             width: 102,
-            className: 'nbs-col-subtotal',
-            onHeaderCell: () => ({ className: 'nbs-grp-revenue' }),
+            className: 'col-subtotal',
+            onHeaderCell: () => ({ className: 'grp-revenue' }),
             render: (_, r) => <MoneyText value={r.calculated.totalRevenue} currency={false} strong />,
           },
           {
@@ -272,7 +286,7 @@ export function ReportsPage() {
             key: 'voucherGiftAmount',
             align: 'right',
             width: 94,
-            onHeaderCell: () => ({ className: 'nbs-grp-revenue' }),
+            onHeaderCell: () => ({ className: 'grp-revenue' }),
             render: (_, r) => <MoneyText value={r.input.voucherGiftAmount} currency={false} />,
           },
           {
@@ -280,7 +294,7 @@ export function ReportsPage() {
             key: 'thirdPartyTotal',
             align: 'right',
             width: 94,
-            onHeaderCell: () => ({ className: 'nbs-grp-revenue' }),
+            onHeaderCell: () => ({ className: 'grp-revenue' }),
             render: (_, r) => <MoneyText value={r.input.thirdPartyTotal} currency={false} />,
           },
           {
@@ -288,22 +302,22 @@ export function ReportsPage() {
             key: 'cashShouldDeposit',
             align: 'right',
             width: 94,
-            className: 'nbs-col-subtotal',
-            onHeaderCell: () => ({ className: 'nbs-grp-revenue' }),
+            className: 'col-subtotal',
+            onHeaderCell: () => ({ className: 'grp-revenue' }),
             render: (_, r) => <MoneyText value={r.calculated.cashShouldDeposit} currency={false} strong />,
           },
         ],
       },
       {
         title: '优惠网费及总额',
-        onHeaderCell: () => ({ className: 'nbs-grp-discount' }),
+        onHeaderCell: () => ({ className: 'grp-discount' }),
         children: [
           {
             title: '老板奖励',
             key: 'bossReward',
             align: 'right',
             width: 88,
-            onHeaderCell: () => ({ className: 'nbs-grp-discount' }),
+            onHeaderCell: () => ({ className: 'grp-discount' }),
             render: (_, r) => <MoneyText value={r.input.bossReward} currency={false} />,
           },
           {
@@ -311,7 +325,7 @@ export function ReportsPage() {
             key: 'rechargeGift',
             align: 'right',
             width: 88,
-            onHeaderCell: () => ({ className: 'nbs-grp-discount' }),
+            onHeaderCell: () => ({ className: 'grp-discount' }),
             render: (_, r) => <MoneyText value={r.input.rechargeGift} currency={false} />,
           },
           {
@@ -319,8 +333,8 @@ export function ReportsPage() {
             key: 'netFeeGrandTotal',
             align: 'right',
             width: 98,
-            className: 'nbs-col-subtotal',
-            onHeaderCell: () => ({ className: 'nbs-grp-discount' }),
+            className: 'col-subtotal',
+            onHeaderCell: () => ({ className: 'grp-discount' }),
             render: (_, r) => <MoneyText value={r.calculated.netFeeGrandTotal} currency={false} strong />,
           },
           {
@@ -328,21 +342,21 @@ export function ReportsPage() {
             key: 'netFeeConsumption',
             align: 'right',
             width: 98,
-            onHeaderCell: () => ({ className: 'nbs-grp-discount' }),
+            onHeaderCell: () => ({ className: 'grp-discount' }),
             render: (_, r) => <MoneyText value={r.input.netFeeConsumption} currency={false} />,
           },
         ],
       },
       {
         title: '其他数据',
-        onHeaderCell: () => ({ className: 'nbs-grp-other' }),
+        onHeaderCell: () => ({ className: 'grp-other' }),
         children: [
           {
             title: '上机人次',
             key: 'onlineCount',
             align: 'right',
             width: 82,
-            onHeaderCell: () => ({ className: 'nbs-grp-other' }),
+            onHeaderCell: () => ({ className: 'grp-other' }),
             render: (_, r) => formatInteger(r.input.onlineCount),
           },
           {
@@ -350,7 +364,7 @@ export function ReportsPage() {
             key: 'onlineDuration',
             align: 'right',
             width: 96,
-            onHeaderCell: () => ({ className: 'nbs-grp-other' }),
+            onHeaderCell: () => ({ className: 'grp-other' }),
             render: (_, r) => formatPlainDecimal(r.input.onlineDuration),
           },
           {
@@ -358,7 +372,7 @@ export function ReportsPage() {
             key: 'drinkCups',
             align: 'right',
             width: 80,
-            onHeaderCell: () => ({ className: 'nbs-grp-other' }),
+            onHeaderCell: () => ({ className: 'grp-other' }),
             render: (_, r) => formatInteger(r.input.drinkCups),
           },
           {
@@ -366,21 +380,21 @@ export function ReportsPage() {
             key: 'newMembers',
             align: 'right',
             width: 80,
-            onHeaderCell: () => ({ className: 'nbs-grp-other' }),
+            onHeaderCell: () => ({ className: 'grp-other' }),
             render: (_, r) => formatInteger(r.input.newMembers),
           },
         ],
       },
       {
         title: '数据输出',
-        onHeaderCell: () => ({ className: 'nbs-grp-output' }),
+        onHeaderCell: () => ({ className: 'grp-output' }),
         children: [
           {
             title: '点单率',
             key: 'orderRate',
             align: 'right',
             width: 80,
-            onHeaderCell: () => ({ className: 'nbs-grp-output' }),
+            onHeaderCell: () => ({ className: 'grp-output' }),
             render: (_, r) => formatPercent(r.calculated.orderRate),
           },
           {
@@ -388,7 +402,7 @@ export function ReportsPage() {
             key: 'avgDuration',
             align: 'right',
             width: 94,
-            onHeaderCell: () => ({ className: 'nbs-grp-output' }),
+            onHeaderCell: () => ({ className: 'grp-output' }),
             render: (_, r) => formatPlainDecimal(r.calculated.avgDuration),
           },
           {
@@ -396,7 +410,7 @@ export function ReportsPage() {
             key: 'avgSpendPerPerson',
             align: 'right',
             width: 84,
-            onHeaderCell: () => ({ className: 'nbs-grp-output' }),
+            onHeaderCell: () => ({ className: 'grp-output' }),
             render: (_, r) => <MoneyText value={r.calculated.avgSpendPerPerson} currency={false} />,
           },
           {
@@ -404,7 +418,7 @@ export function ReportsPage() {
             key: 'occupancyRate',
             align: 'right',
             width: 84,
-            onHeaderCell: () => ({ className: 'nbs-grp-output' }),
+            onHeaderCell: () => ({ className: 'grp-output' }),
             render: (_, r) => formatPercent(r.calculated.occupancyRate),
           },
           {
@@ -412,7 +426,7 @@ export function ReportsPage() {
             key: 'revenuePerSeat',
             align: 'right',
             width: 84,
-            onHeaderCell: () => ({ className: 'nbs-grp-output' }),
+            onHeaderCell: () => ({ className: 'grp-output' }),
             render: (_, r) => <MoneyText value={r.calculated.revenuePerSeat} currency={false} />,
           },
         ],
@@ -487,7 +501,11 @@ export function ReportsPage() {
         />
       )}
 
-      {loading && !report ? (
+      {!canViewReports ? (
+        <Card style={{ textAlign: 'center', padding: 48 }}>
+          <Empty description="当前角色无统计报表查看权限" />
+        </Card>
+      ) : loading && !report ? (
         <Card style={{ textAlign: 'center', padding: 48 }}>
           <Spin size="large" description="正在生成经营月报..." />
         </Card>
@@ -495,7 +513,7 @@ export function ReportsPage() {
         <>
           <Row gutter={[12, 12]}>
             <Col xs={12} sm={8} lg={4}>
-              <Card size="small" className="nbs-kpi-card nbs-kpi-card--primary">
+              <Card size="small" className="kpi-card kpi-card--primary">
                 <Statistic
                   title="月营业总收入"
                   value={formatPlainDecimal(totals.totalRevenue)}
@@ -505,7 +523,7 @@ export function ReportsPage() {
               </Card>
             </Col>
             <Col xs={12} sm={8} lg={4}>
-              <Card size="small" className="nbs-kpi-card nbs-kpi-card--net">
+              <Card size="small" className="kpi-card kpi-card--net">
                 <Statistic
                   title="网费总收入"
                   value={formatPlainDecimal(totals.netFeeTotal)}
@@ -515,7 +533,7 @@ export function ReportsPage() {
               </Card>
             </Col>
             <Col xs={12} sm={8} lg={4}>
-              <Card size="small" className="nbs-kpi-card nbs-kpi-card--goods">
+              <Card size="small" className="kpi-card kpi-card--goods">
                 <Statistic
                   title="商品总收入"
                   value={formatPlainDecimal(totals.goodsTotal)}
@@ -527,7 +545,7 @@ export function ReportsPage() {
             <Col xs={12} sm={8} lg={4}>
               <Card
                 size="small"
-                className={`nbs-kpi-card ${isNegativeDecimal(totals.cashShouldDeposit) ? 'nbs-kpi-card--danger' : 'nbs-kpi-card--cash'}`}
+                className={`kpi-card ${isNegativeDecimal(totals.cashShouldDeposit) ? 'kpi-card--danger' : 'kpi-card--cash'}`}
               >
                 <Statistic
                   title="现金应存合计"
@@ -544,7 +562,7 @@ export function ReportsPage() {
               </Card>
             </Col>
             <Col xs={12} sm={8} lg={4}>
-              <Card size="small" className="nbs-kpi-card nbs-kpi-card--ops">
+              <Card size="small" className="kpi-card kpi-card--ops">
                 <Statistic
                   title="平均上座率"
                   value={formatPercent(totals.avgOccupancyRate)}
@@ -553,7 +571,7 @@ export function ReportsPage() {
               </Card>
             </Col>
             <Col xs={12} sm={8} lg={4}>
-              <Card size="small" className="nbs-kpi-card nbs-kpi-card--ops">
+              <Card size="small" className="kpi-card kpi-card--ops">
                 <Statistic
                   title="平均机效"
                   value={formatPlainDecimal(totals.avgRevenuePerSeat)}
@@ -573,7 +591,7 @@ export function ReportsPage() {
             }
           >
             <Table<DailyRecordDto>
-              className="nbs-report-table"
+              className="report-table"
               rowKey="id"
               bordered
               size="small"

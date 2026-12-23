@@ -1,6 +1,6 @@
--- NBS-003 / 0001_init_core_tables.sql
+---003 / 0001_init_core_tables.sql
 -- P0 核心基础表：门店、用户、外部身份、RBAC、数据范围与双端动态菜单
--- 设计基线：NBS_详细技术设计说明书_V1.2.md 第 4.1 ~ 4.5 节
+-- 设计基线：详细技术设计说明书_V1.2.md 第 4.1 ~ 4.5 节
 -- 约定：主键 UUID (PG16 内置 gen_random_uuid())，时间戳 TIMESTAMPTZ，禁止弱约束
 
 -- 1. 门店表

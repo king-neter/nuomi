@@ -1,1 +1,1 @@
-//! infrastructure layer placeholder for nbs-auth.
+//! infrastructure layer placeholder for auth.

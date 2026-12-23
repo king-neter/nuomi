@@ -1,9 +1,9 @@
-//! nbs-rbac Repository（SeaORM Entity，零裸 SQL）。
+//! rbac Repository（SeaORM Entity，零裸 SQL）。
 
-use chrono::Utc;
-use nbs_app_core::entities::{
+use app_core::entities::{
     permissions, role_data_scopes, role_menus, role_permissions, roles, user_roles, users,
 };
+use chrono::Utc;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
     PaginatorTrait, QueryFilter, QueryOrder, Set,

@@ -92,11 +92,15 @@ function isStoreActive(status: number | string): boolean {
 export function DashboardPage() {
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
+  const canViewReports =
+    hasPermission('business:report:daily') || hasPermission('business:report:monthly');
+  const canReview =
+    hasPermission('business:daily:approve') || hasPermission('business:daily:reject');
 
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
   const [overview, setOverview] = useState<OverviewReportResponse | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
-  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [overviewLoading, setOverviewLoading] = useState(canViewReports);
 
   const [summary, setSummary] = useState<DashboardSummaryResponse | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -104,6 +108,12 @@ export function DashboardPage() {
   const [summaryLoading, setSummaryLoading] = useState(true);
 
   const loadOverview = useCallback(async (targetMonth: string) => {
+    if (!canViewReports) {
+      setOverview(null);
+      setOverviewError(null);
+      setOverviewLoading(false);
+      return;
+    }
     setOverviewLoading(true);
     setOverviewError(null);
     try {
@@ -114,7 +124,7 @@ export function DashboardPage() {
     } finally {
       setOverviewLoading(false);
     }
-  }, []);
+  }, [canViewReports]);
 
   const loadSystemSummary = useCallback(async () => {
     setSummaryLoading(true);
@@ -134,6 +144,9 @@ export function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (!canViewReports) {
+      return;
+    }
     let active = true;
     fetchOverviewReport(month)
       .then((res) => {
@@ -156,7 +169,7 @@ export function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [month]);
+  }, [month, canViewReports]);
 
   useEffect(() => {
     let active = true;
@@ -202,7 +215,7 @@ export function DashboardPage() {
         const hasAnomaly = getDailyAnomalies(record).length > 0;
         return (
           <Space size={4}>
-            <Typography.Text strong className="nbs-tabular">
+            <Typography.Text strong className="tabular">
               {date}
             </Typography.Text>
             {hasAnomaly && <WarningOutlined style={{ color: '#cf1322' }} />}
@@ -342,7 +355,7 @@ export function DashboardPage() {
           title={`仅统计已审核 APPROVED/LOCKED 数据，当前已审核 ${overview.approvedDays} 天 / 待审核 ${overview.pendingDays} 天`}
           action={
             <Space size={8}>
-              {overview.pendingDays > 0 && (
+              {overview.pendingDays > 0 && canReview && (
                 <Button
                   size="small"
                   type="primary"
@@ -382,7 +395,7 @@ export function DashboardPage() {
         <>
           <Row gutter={[16, 16]}>
             <Col xs={24} sm={12} lg={6}>
-              <Card className="nbs-kpi-card nbs-kpi-card--primary">
+              <Card className="kpi-card kpi-card--primary">
                 <Statistic
                   title="月总营业收入"
                   value={formatPlainDecimal(overview.totalRevenue)}
@@ -393,7 +406,7 @@ export function DashboardPage() {
               </Card>
             </Col>
             <Col xs={24} sm={12} lg={6}>
-              <Card className="nbs-kpi-card nbs-kpi-card--net">
+              <Card className="kpi-card kpi-card--net">
                 <Statistic
                   title="网费总收入"
                   value={formatPlainDecimal(overview.netFeeTotal)}
@@ -404,7 +417,7 @@ export function DashboardPage() {
               </Card>
             </Col>
             <Col xs={24} sm={12} lg={6}>
-              <Card className="nbs-kpi-card nbs-kpi-card--goods">
+              <Card className="kpi-card kpi-card--goods">
                 <Statistic
                   title="商品总收入"
                   value={formatPlainDecimal(overview.goodsTotal)}
@@ -416,7 +429,7 @@ export function DashboardPage() {
             </Col>
             <Col xs={24} sm={12} lg={6}>
               <Card
-                className={`nbs-kpi-card ${isNegativeDecimal(overview.cashShouldDeposit) ? 'nbs-kpi-card--danger' : 'nbs-kpi-card--cash'}`}
+                className={`kpi-card ${isNegativeDecimal(overview.cashShouldDeposit) ? 'kpi-card--danger' : 'kpi-card--cash'}`}
               >
                 <Statistic
                   title="现金应存"
@@ -433,7 +446,7 @@ export function DashboardPage() {
               </Card>
             </Col>
             <Col xs={24} sm={12} lg={6}>
-              <Card className="nbs-kpi-card nbs-kpi-card--ops">
+              <Card className="kpi-card kpi-card--ops">
                 <Statistic
                   title="上机人次"
                   value={formatInteger(overview.onlineCount)}
@@ -444,7 +457,7 @@ export function DashboardPage() {
               </Card>
             </Col>
             <Col xs={24} sm={12} lg={6}>
-              <Card className="nbs-kpi-card nbs-kpi-card--ops">
+              <Card className="kpi-card kpi-card--ops">
                 <Statistic
                   title="客单价"
                   value={formatPlainDecimal(overview.avgSpendPerPerson)}
@@ -454,7 +467,7 @@ export function DashboardPage() {
               </Card>
             </Col>
             <Col xs={24} sm={12} lg={6}>
-              <Card className="nbs-kpi-card nbs-kpi-card--ops">
+              <Card className="kpi-card kpi-card--ops">
                 <Statistic
                   title="平均上座率"
                   value={formatPercent(overview.avgOccupancyRate)}
@@ -464,7 +477,7 @@ export function DashboardPage() {
               </Card>
             </Col>
             <Col xs={24} sm={12} lg={6}>
-              <Card className="nbs-kpi-card nbs-kpi-card--ops">
+              <Card className="kpi-card kpi-card--ops">
                 <Statistic
                   title="平均机效"
                   value={formatPlainDecimal(overview.avgRevenuePerSeat)}

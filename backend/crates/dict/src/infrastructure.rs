@@ -1,6 +1,6 @@
-//! nbs-dict 基础设施层：基于 SeaORM Entity 的字典类型与字典项仓储（零手写 SQL）。
+//! dict 基础设施层：基于 SeaORM Entity 的字典类型与字典项仓储（零手写 SQL）。
 
-use nbs_app_core::entities::{dict_items, dict_types};
+use app_core::entities::{dict_items, dict_types};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DbErr, EntityTrait, Order,
     PaginatorTrait, QueryFilter, QueryOrder,

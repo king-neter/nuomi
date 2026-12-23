@@ -3,10 +3,10 @@
 
 use axum::Json;
 use axum::extract::{Path, State};
+use common::AppError;
 use http::StatusCode;
-use nbs_common::AppError;
-use nbs_menu::application::{MenuService, RoleMenusResponse};
-use nbs_rbac::application::{
+use menu::application::{MenuService, RoleMenusResponse};
+use rbac::application::{
     CopyRoleCmd, CreateRoleCmd, PermissionListResponse, RbacService, RoleDataScopesResponse,
     RoleItemDto, RoleListResponse, RolePermissionsResponse, RoleUserBriefDto, SetDataScopeItem,
     UpdateRoleCmd,

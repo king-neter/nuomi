@@ -2,24 +2,24 @@
 set -euo pipefail
 umask 077
 
-# NBS PostgreSQL automated backup script (custom archive format -Fc).
+# PostgreSQL automated backup script (custom archive format -Fc).
 # Usage:
 #   ./pg-backup.sh [--container <name>] [--db <name>] [--user <name>] [--out-dir <dir>] [--retain-days <n>]
 #
 # Defaults:
-#   --container    nbs-postgres
-#   --db           nbs_dev
+#   --container    postgres
+#   --db           nuomi
 #   --user         postgres
-#   --out-dir      /opt/nbs-backups
+#   --out-dir      /opt/backups
 #   --retain-days  30
 #
 # Optional environment variable:
 #   PGPASSWORD     Passed into docker exec by variable name only (never echoed or logged).
 
-CONTAINER="nbs-postgres"
-DB_NAME="nbs_dev"
+CONTAINER="postgres"
+DB_NAME="nuomi"
 DB_USER="postgres"
-OUT_DIR="/opt/nbs-backups"
+OUT_DIR="/opt/backups"
 RETAIN_DAYS="30"
 
 usage() {
@@ -114,7 +114,7 @@ LOG_FILE="${OUT_DIR}/backup.log"
 
 START_EPOCH="$(date -u +%s)"
 FILE_TS="$(date -u +"%Y%m%dT%H%M%SZ")"
-FINAL_NAME="nbs_${DB_NAME}_${FILE_TS}.dump"
+FINAL_NAME="${DB_NAME}_${FILE_TS}.dump"
 FINAL_DUMP="${OUT_DIR}/${FINAL_NAME}"
 FINAL_SHA="${FINAL_DUMP}.sha256"
 TMP_DUMP="${OUT_DIR}/.${FINAL_NAME}.tmp.$$"
@@ -218,7 +218,7 @@ while IFS= read -r -d '' old_file; do
   PRUNED_COUNT=$((PRUNED_COUNT + 1))
 done < <(
   find "$OUT_DIR" -maxdepth 1 -type f \
-    \( -name "nbs_${DB_NAME}_*.dump" -o -name "nbs_${DB_NAME}_*.dump.sha256" \) \
+    \( -name "${DB_NAME}_*.dump" -o -name "${DB_NAME}_*.dump.sha256" \) \
     -not -name "$FINAL_NAME" \
     -not -name "${FINAL_NAME}.sha256" \
     -mtime "+${RETAIN_DAYS}" \

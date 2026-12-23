@@ -85,15 +85,18 @@ function getInputRecord(input: DailyRawInputDto): Record<DailyInputFieldKey, str
 
 export function DailiesPage() {
   const { message } = App.useApp();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const isSuperAdmin = (user?.roles ?? []).some((r) => r.roleCode === 'SUPER_ADMIN');
 
-  const canCreate = hasPermission(PERMISSIONS.BUSINESS_DAILY_CREATE);
-  const canUpdate = hasPermission(PERMISSIONS.BUSINESS_DAILY_UPDATE);
-  const canSubmit = hasPermission(PERMISSIONS.BUSINESS_DAILY_SUBMIT);
-  const canWithdraw = hasPermission(PERMISSIONS.BUSINESS_DAILY_WITHDRAW);
-  const canCorrect = hasPermission(PERMISSIONS.BUSINESS_DAILY_CORRECT);
-  const canApprove = hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE);
+  const canCreate = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_CREATE);
+  const canUpdate = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_UPDATE);
+  const canSubmit = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_SUBMIT);
+  const canWithdraw = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_WITHDRAW);
+  const canCorrect = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_CORRECT);
+  const canApprove = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE);
   const canLock = canApprove || canCorrect;
+  const isOwnRecord = (record: DailyRecordDto) =>
+    Boolean(user?.id && record.createdBy === user.id);
 
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -382,7 +385,7 @@ export function DailiesPage() {
         const anomalies = getDailyAnomalies(record);
         return (
           <Space size={6}>
-            <Typography.Text strong className="nbs-tabular">
+            <Typography.Text strong className="tabular">
               {date}
             </Typography.Text>
             {anomalies.length > 0 && (
@@ -439,7 +442,7 @@ export function DailiesPage() {
       key: 'onlineCount',
       width: 96,
       align: 'right',
-      render: (_, r) => <span className="nbs-tabular">{formatInteger(r.input.onlineCount)}</span>,
+      render: (_, r) => <span className="tabular">{formatInteger(r.input.onlineCount)}</span>,
     },
     {
       title: '客单价',
@@ -453,7 +456,7 @@ export function DailiesPage() {
       key: 'occupancyRate',
       width: 96,
       align: 'right',
-      render: (_, r) => <span className="nbs-tabular">{formatPercent(r.calculated.occupancyRate)}</span>,
+      render: (_, r) => <span className="tabular">{formatPercent(r.calculated.occupancyRate)}</span>,
     },
     {
       title: '机效',
@@ -486,7 +489,7 @@ export function DailiesPage() {
             >
               查看
             </Button>
-            {editable && canUpdate && (
+            {editable && canUpdate && isOwnRecord(record) && (
               <Button
                 type="link"
                 size="small"
@@ -496,7 +499,7 @@ export function DailiesPage() {
                 编辑
               </Button>
             )}
-            {submittable && canSubmit && (
+            {submittable && canSubmit && isOwnRecord(record) && (
               <Popconfirm
                 title={`确认提交 ${record.businessDate} 日报审核？`}
                 description="提交后将进入待审核队列，审核前如需修改请先撤回。"
@@ -509,7 +512,7 @@ export function DailiesPage() {
                 </Button>
               </Popconfirm>
             )}
-            {withdrawable && canWithdraw && (
+            {withdrawable && canWithdraw && isOwnRecord(record) && (
               <Popconfirm
                 title={`确认撤回 ${record.businessDate} 日报？`}
                 description="撤回后状态将回到草稿，可重新编辑并提交。"
@@ -613,6 +616,14 @@ export function DailiesPage() {
         </Space>
       </div>
 
+      {isSuperAdmin && (
+        <Alert
+          type="info"
+          showIcon
+          title="系统超级管理员为只读查看模式：可浏览全部日报记录，禁止新增、修改、提交、撤回或锁定业务数据。"
+        />
+      )}
+
       {error && (
         <Alert
           type="error"
@@ -634,7 +645,7 @@ export function DailiesPage() {
           dataSource={items}
           loading={loading}
           scroll={{ x: 1380 }}
-          rowClassName={(record) => (getDailyAnomalies(record).length > 0 ? 'nbs-anomaly-row' : '')}
+          rowClassName={(record) => (getDailyAnomalies(record).length > 0 ? 'anomaly-row' : '')}
           locale={{ emptyText: <Empty description={`${month} 暂无符合条件的营业日报`} /> }}
           pagination={{
             current: page,
@@ -747,7 +758,9 @@ export function DailiesPage() {
         extra={
           detailRecord ? (
             <Space>
-              {(detailRecord.status === 'DRAFT' || detailRecord.status === 'REJECTED') && canUpdate && (
+              {(detailRecord.status === 'DRAFT' || detailRecord.status === 'REJECTED') &&
+                canUpdate &&
+                isOwnRecord(detailRecord) && (
                 <Button
                   icon={<EditOutlined />}
                   onClick={() => {

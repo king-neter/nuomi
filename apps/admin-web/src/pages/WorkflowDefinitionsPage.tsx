@@ -35,10 +35,11 @@ const BIZ_TYPE_LABELS: Record<string, string> = {
 };
 
 const ROLE_OPTIONS = [
+  { label: '经营管理员 / 店长（任一）', value: 'STORE_ADMIN,STORE_MANAGER' },
+  { label: '门店经营管理员 (STORE_ADMIN)', value: 'STORE_ADMIN' },
   { label: '店长 (STORE_MANAGER)', value: 'STORE_MANAGER' },
-  { label: '门店管理员 (STORE_ADMIN)', value: 'STORE_ADMIN' },
-  { label: '财务 (FINANCE)', value: 'FINANCE' },
-  { label: '超级管理员 (SUPER_ADMIN)', value: 'SUPER_ADMIN' },
+  { label: '员工 (EMPLOYEE)', value: 'EMPLOYEE' },
+  { label: '系统超级管理员 (SUPER_ADMIN)', value: 'SUPER_ADMIN' },
 ];
 
 interface DefinitionFormValues {
@@ -428,7 +429,7 @@ export function WorkflowDefinitionsPage() {
                     add({
                       nodeName: `审批节点 ${fields.length + 1}`,
                       approverType: 'ROLE',
-                      approverRef: 'FINANCE',
+                      approverRef: 'STORE_MANAGER',
                       approvalMode: 'ANY',
                       scopeMode: 'ALL',
                     })

@@ -1,6 +1,6 @@
-# NBS 后端服务导览（Rust + Axum + SeaORM）
+# 后端服务导览（Rust + Axum + SeaORM）
 
-本目录是 NBS 糯米电竞门店经营数据管理系统的 Rust Workspace，采用多模块结构，包含 **16 个子工程（crate）**。
+本目录是 糯米电竞门店经营数据管理系统的 Rust Workspace，采用多模块结构，包含 **16 个子工程（crate）**。
 
 ## 一、16 个 crate 分组总览
 

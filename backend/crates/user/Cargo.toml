@@ -1,5 +1,5 @@
 [package]
-name = "nbs-user"
+name = "user"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,10 +7,10 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
-nbs-app-core.workspace = true
-nbs-audit.workspace = true
-nbs-common.workspace = true
-nbs-rbac.workspace = true
+app-core.workspace = true
+audit.workspace = true
+common.workspace = true
+rbac.workspace = true
 sea-orm.workspace = true
 serde.workspace = true
 serde_json.workspace = true

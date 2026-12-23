@@ -88,7 +88,7 @@ export function LoginPage() {
                 marginBottom: 12,
               }}
             >
-              NBS
+             
             </div>
             <Typography.Title level={4} style={{ margin: 0 }}>
               糯米电竞门店经营管理系统

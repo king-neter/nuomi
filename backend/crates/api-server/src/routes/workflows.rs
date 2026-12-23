@@ -3,15 +3,15 @@
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
+use common::AppError;
 use http::StatusCode;
-use nbs_common::AppError;
-use nbs_workflow::application::{
+use serde::Deserialize;
+use uuid::Uuid;
+use workflow::application::{
     CreateWorkflowDefinitionCmd, UpdateWorkflowDefinitionCmd, WorkflowDefinitionDto,
     WorkflowDefinitionListResponse, WorkflowInstanceDto, WorkflowInstanceListResponse,
     WorkflowService, WorkflowTaskListResponse,
 };
-use serde::Deserialize;
-use uuid::Uuid;
 
 use crate::security::AuthUser;
 use crate::state::AppState;
@@ -124,6 +124,7 @@ pub async fn approve_task(
     Path(id): Path<Uuid>,
     Json(body): Json<HandleTaskRequest>,
 ) -> Result<Json<WorkflowInstanceDto>, AppError> {
+    auth_user.ensure_can_mutate_business_data()?;
     auth_user.require_permission("workflow:task:handle")?;
     let db = state.require_db(auth_user.request_id.clone())?;
     Ok(Json(
@@ -146,6 +147,7 @@ pub async fn reject_task(
     Path(id): Path<Uuid>,
     Json(body): Json<HandleTaskRequest>,
 ) -> Result<Json<WorkflowInstanceDto>, AppError> {
+    auth_user.ensure_can_mutate_business_data()?;
     auth_user.require_permission("workflow:task:handle")?;
     let db = state.require_db(auth_user.request_id.clone())?;
     Ok(Json(

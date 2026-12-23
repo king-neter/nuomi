@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-business.
+//! interfaces layer placeholder for business.

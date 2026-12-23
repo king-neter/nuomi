@@ -1,1 +1,1 @@
-//! application layer placeholder for nbs-purchase.
+//! application layer placeholder for purchase.

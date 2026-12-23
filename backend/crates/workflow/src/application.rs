@@ -1,12 +1,12 @@
 //! 审批流应用服务层：流程定义版本化、实例发起、多节点或签/会签流转与业务状态同步。
 
-use chrono::{DateTime, Utc};
-use nbs_app_core::entities::{
+use app_core::entities::{
     daily_report_reviews, workflow_definitions, workflow_instances, workflow_nodes, workflow_tasks,
 };
-use nbs_audit::application::AuditService;
-use nbs_audit::infrastructure::NewAuditLog;
-use nbs_common::AppError;
+use audit::application::AuditService;
+use audit::infrastructure::NewAuditLog;
+use chrono::{DateTime, Utc};
+use common::AppError;
 use sea_orm::{ConnectionTrait, DatabaseConnection, Set, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -321,14 +321,15 @@ fn node_to_dto(m: workflow_nodes::Model) -> WorkflowNodeDto {
 }
 
 fn is_actor_matched(task: &workflow_tasks::Model, actor_id: Uuid, role_codes: &[String]) -> bool {
-    if role_codes.iter().any(|r| r == SUPER_ADMIN_ROLE) {
-        return true;
-    }
     if task.approver_type == "USER" {
         return task.approver_ref == actor_id.to_string();
     }
     if task.approver_type == "ROLE" {
-        return role_codes.iter().any(|r| r == &task.approver_ref);
+        return task
+            .approver_ref
+            .split(',')
+            .map(str::trim)
+            .any(|target| !target.is_empty() && role_codes.iter().any(|r| r == target));
     }
     false
 }
@@ -340,10 +341,19 @@ async fn create_node_tasks_in_txn<C: ConnectionTrait>(
 ) -> Result<(), AppError> {
     let now = Utc::now();
     if node.approver_type == "ROLE" && node.approval_mode == "ALL" {
-        let user_ids =
-            WorkflowRepository::find_active_user_ids_by_role_code(txn, &node.approver_ref)
+        let mut user_id_set = BTreeSet::new();
+        for rc in node
+            .approver_ref
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let ids = WorkflowRepository::find_active_user_ids_by_role_code(txn, rc)
                 .await
                 .map_err(|_| AppError::Internal { request_id: None })?;
+            user_id_set.extend(ids);
+        }
+        let user_ids: Vec<Uuid> = user_id_set.into_iter().collect();
         if !user_ids.is_empty() {
             for uid in user_ids {
                 let task = workflow_tasks::ActiveModel {
@@ -1038,9 +1048,10 @@ impl WorkflowService {
             .map_err(|_| AppError::Internal {
                 request_id: rid.clone(),
             })?;
+        let is_super = role_codes.iter().any(|r| r == SUPER_ADMIN_ROLE);
         let filtered: Vec<workflow_tasks::Model> = raw_tasks
             .into_iter()
-            .filter(|t| is_actor_matched(t, actor_id, role_codes))
+            .filter(|t| is_super || is_actor_matched(t, actor_id, role_codes))
             .collect();
         let items = Self::hydrate_tasks(db, filtered, actor_id, role_codes, true, rid).await?;
         Ok(WorkflowTaskListResponse { items })

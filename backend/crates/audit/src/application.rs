@@ -1,7 +1,7 @@
-//! nbs-audit Application Service（审计日志写入与多条件分页查询）。
+//! audit Application Service（审计日志写入与多条件分页查询）。
 
 use chrono::{DateTime, Utc};
-use nbs_common::AppError;
+use common::AppError;
 use sea_orm::{ConnectionTrait, DatabaseConnection};
 use serde::Serialize;
 use serde_json::Value as JsonValue;
@@ -105,7 +105,7 @@ impl AuditService {
 
     async fn hydrate_dtos(
         db: &DatabaseConnection,
-        rows: Vec<nbs_app_core::entities::audit_logs::Model>,
+        rows: Vec<app_core::entities::audit_logs::Model>,
         request_id: Option<String>,
     ) -> Result<Vec<AuditLogDto>, AppError> {
         let actor_ids: Vec<Uuid> = rows

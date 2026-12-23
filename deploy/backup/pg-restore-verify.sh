@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# NBS PostgreSQL backup integrity and restore verification script.
+# PostgreSQL backup integrity and restore verification script.
 # Usage:
 #   ./pg-restore-verify.sh --backup <file.dump> [--container <name>] [--admin-user <name>] [--verify-db <name>]
 #
 # Defaults:
-#   --container   nbs-postgres
+#   --container   postgres
 #   --admin-user  postgres
-#   --verify-db   nbs_restore_verify
+#   --verify-db   restore_verify
 #
 # Safety:
-#   Hard-blocks protected databases (nbs_dev, postgres, template0, template1).
+#   Hard-blocks protected databases (nuomi, postgres, template0, template1).
 #   Verifies .sha256 checksum BEFORE touching any database.
 #   Always drops the temporary verification database on exit.
 #
@@ -19,9 +19,9 @@ set -euo pipefail
 #   PGPASSWORD    Passed into docker exec by variable name only (never echoed or logged).
 
 BACKUP_FILE=""
-CONTAINER="nbs-postgres"
+CONTAINER="postgres"
 ADMIN_USER="postgres"
-VERIFY_DB="nbs_restore_verify"
+VERIFY_DB="restore_verify"
 KEY_TABLES=("stores" "roles" "permissions" "menus" "users" "business_daily")
 
 usage() {
@@ -92,7 +92,7 @@ fi
 # Hard safety guard: never allow overwriting protected/system databases.
 VERIFY_DB_LOWER="$(printf '%s' "$VERIFY_DB" | tr '[:upper:]' '[:lower:]')"
 case "$VERIFY_DB_LOWER" in
-  nbs_dev|postgres|template0|template1)
+  nuomi|postgres|template0|template1)
     echo "RESULT=FAIL reason=\"Refusing to use protected database '${VERIFY_DB}' as --verify-db\"" >&2
     exit 2
     ;;

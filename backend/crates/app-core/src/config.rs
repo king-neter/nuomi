@@ -28,6 +28,15 @@ pub struct AppConfig {
     pub log_filter: String,
     pub log_format: String,
     pub log_dir: Option<String>,
+    pub internal_service_token: Option<String>,
+    pub identity_service_url: String,
+    pub dict_service_url: String,
+    pub workflow_service_url: String,
+    pub business_service_url: String,
+    pub identity_service_port: u16,
+    pub dict_service_port: u16,
+    pub workflow_service_port: u16,
+    pub business_service_port: u16,
     pub bootstrap_admin_user: Option<String>,
     pub bootstrap_admin_password: Option<String>,
     pub bootstrap_admin_real_name: String,
@@ -58,6 +67,18 @@ impl fmt::Debug for AppConfig {
             .field("log_filter", &self.log_filter)
             .field("log_format", &self.log_format)
             .field("log_dir", &self.log_dir)
+            .field(
+                "internal_service_token",
+                &self.internal_service_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field("identity_service_url", &self.identity_service_url)
+            .field("dict_service_url", &self.dict_service_url)
+            .field("workflow_service_url", &self.workflow_service_url)
+            .field("business_service_url", &self.business_service_url)
+            .field("identity_service_port", &self.identity_service_port)
+            .field("dict_service_port", &self.dict_service_port)
+            .field("workflow_service_port", &self.workflow_service_port)
+            .field("business_service_port", &self.business_service_port)
             .field(
                 "bootstrap_admin_password",
                 &self.bootstrap_admin_password.as_ref().map(|_| "[REDACTED]"),
@@ -132,6 +153,20 @@ impl AppConfig {
             _ => Some(log_dir_raw),
         };
 
+        let parse_port = |key: &'static str, default: &str| -> Result<u16, ConfigError> {
+            get_or(key, default)
+                .parse::<u16>()
+                .map_err(|e| ConfigError::Invalid {
+                    name: key,
+                    reason: e.to_string(),
+                })
+        };
+
+        let identity_service_port = parse_port("IDENTITY_SERVICE_PORT", "8081")?;
+        let dict_service_port = parse_port("DICT_SERVICE_PORT", "8082")?;
+        let workflow_service_port = parse_port("WORKFLOW_SERVICE_PORT", "8083")?;
+        let business_service_port = parse_port("BUSINESS_SERVICE_PORT", "8084")?;
+
         Ok(Self {
             app_env: get_or("APP_ENV", "development"),
             app_host: get_or("APP_HOST", "127.0.0.1"),
@@ -146,9 +181,18 @@ impl AppConfig {
             log_filter: get_or("RUST_LOG", "info,tower_http=info"),
             log_format,
             log_dir,
-            bootstrap_admin_user: get_opt("NBS_BOOTSTRAP_ADMIN_USER"),
-            bootstrap_admin_password: get_opt("NBS_BOOTSTRAP_ADMIN_PASSWORD"),
-            bootstrap_admin_real_name: get_or("NBS_BOOTSTRAP_ADMIN_REAL_NAME", "系统管理员"),
+            internal_service_token: get_opt("INTERNAL_SERVICE_TOKEN"),
+            identity_service_url: get_or("IDENTITY_SERVICE_URL", "http://127.0.0.1:8081"),
+            dict_service_url: get_or("DICT_SERVICE_URL", "http://127.0.0.1:8082"),
+            workflow_service_url: get_or("WORKFLOW_SERVICE_URL", "http://127.0.0.1:8083"),
+            business_service_url: get_or("BUSINESS_SERVICE_URL", "http://127.0.0.1:8084"),
+            identity_service_port,
+            dict_service_port,
+            workflow_service_port,
+            business_service_port,
+            bootstrap_admin_user: get_opt("BOOTSTRAP_ADMIN_USER"),
+            bootstrap_admin_password: get_opt("BOOTSTRAP_ADMIN_PASSWORD"),
+            bootstrap_admin_real_name: get_or("BOOTSTRAP_ADMIN_REAL_NAME", "系统管理员"),
         })
     }
 
@@ -187,7 +231,11 @@ mod tests {
         vars.insert("JWT_ACCESS_SECRET".to_owned(), "jwt_secret_1".to_owned());
         vars.insert("JWT_REFRESH_SECRET".to_owned(), "jwt_secret_2".to_owned());
         vars.insert(
-            "NBS_BOOTSTRAP_ADMIN_PASSWORD".to_owned(),
+            "INTERNAL_SERVICE_TOKEN".to_owned(),
+            "internal_secret_tok".to_owned(),
+        );
+        vars.insert(
+            "BOOTSTRAP_ADMIN_PASSWORD".to_owned(),
             "admin_secret_pw".to_owned(),
         );
 
@@ -198,6 +246,7 @@ mod tests {
             "redis_secret",
             "jwt_secret_1",
             "jwt_secret_2",
+            "internal_secret_tok",
             "admin_secret_pw",
         ] {
             assert!(!debug_str.contains(forbidden));

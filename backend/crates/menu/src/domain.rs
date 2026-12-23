@@ -102,8 +102,8 @@ impl std::error::Error for MenuDomainError {}
 
 impl MenuDomainError {
     /// 转换为统一 API 错误响应。
-    pub fn to_app_error(&self, request_id: Option<String>) -> nbs_common::AppError {
-        nbs_common::AppError::BadRequest {
+    pub fn to_app_error(&self, request_id: Option<String>) -> common::AppError {
+        common::AppError::BadRequest {
             code: "MENU_INVALID_CONFIG".to_owned(),
             message: self.to_string(),
             request_id,

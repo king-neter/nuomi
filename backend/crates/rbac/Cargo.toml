@@ -1,5 +1,5 @@
 [package]
-name = "nbs-rbac"
+name = "rbac"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,9 +7,9 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
-nbs-app-core.workspace = true
-nbs-audit.workspace = true
-nbs-common.workspace = true
+app-core.workspace = true
+audit.workspace = true
+common.workspace = true
 sea-orm.workspace = true
 serde.workspace = true
 serde_json.workspace = true

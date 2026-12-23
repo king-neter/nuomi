@@ -1,1 +1,1 @@
-//! application layer placeholder for nbs-inventory.
+//! application layer placeholder for inventory.

@@ -1,4 +1,4 @@
-//! nbs-dict 领域层：字典编码、状态与字段合法性纯校验规则（不访问数据库）。
+//! dict 领域层：字典编码、状态与字段合法性纯校验规则（不访问数据库）。
 
 pub const STATUS_ACTIVE: &str = "ACTIVE";
 pub const STATUS_DISABLED: &str = "DISABLED";

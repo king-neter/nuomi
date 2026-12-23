@@ -1,1 +1,1 @@
-//! infrastructure layer placeholder for nbs-product.
+//! infrastructure layer placeholder for product.

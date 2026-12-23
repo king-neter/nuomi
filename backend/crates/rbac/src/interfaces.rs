@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-rbac.
+//! interfaces layer placeholder for rbac.

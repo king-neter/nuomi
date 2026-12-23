@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-auth.
+//! interfaces layer placeholder for auth.

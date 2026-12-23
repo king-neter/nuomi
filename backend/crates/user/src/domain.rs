@@ -1,1 +1,1 @@
-//! domain layer placeholder for nbs-user.
+//! domain layer placeholder for user.

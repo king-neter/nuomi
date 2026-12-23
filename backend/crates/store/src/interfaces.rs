@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-store.
+//! interfaces layer placeholder for store.

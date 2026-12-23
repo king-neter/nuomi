@@ -1,1 +1,1 @@
-//! domain layer placeholder for nbs-inventory.
+//! domain layer placeholder for inventory.

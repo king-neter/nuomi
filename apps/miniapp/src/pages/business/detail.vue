@@ -43,20 +43,38 @@ const rejectError = ref<string | null>(null);
 const statusUpper = computed(() => (detail.value?.status ?? '').toUpperCase());
 const statusMeta = computed(() => getStatusMeta(detail.value?.status));
 
-const canEdit = computed(() => statusUpper.value === 'DRAFT' || statusUpper.value === 'REJECTED');
-const canSubmit = computed(() => statusUpper.value === 'DRAFT' || statusUpper.value === 'REJECTED');
-const canWithdraw = computed(() => statusUpper.value === 'PENDING_REVIEW');
+const isOwner = computed(() =>
+  Boolean(detail.value?.createdBy && authStore.user?.id && detail.value.createdBy === authStore.user.id),
+);
+const isSelfSubmitted = computed(() =>
+  Boolean(detail.value?.submittedBy && authStore.user?.id && detail.value.submittedBy === authStore.user.id),
+);
+const canEdit = computed(
+  () =>
+    !authStore.isReadOnlyAdmin &&
+    isOwner.value &&
+    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_UPDATE) &&
+    (statusUpper.value === 'DRAFT' || statusUpper.value === 'REJECTED'),
+);
+const canSubmit = computed(
+  () =>
+    !authStore.isReadOnlyAdmin &&
+    isOwner.value &&
+    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_SUBMIT) &&
+    (statusUpper.value === 'DRAFT' || statusUpper.value === 'REJECTED'),
+);
+const canWithdraw = computed(
+  () =>
+    !authStore.isReadOnlyAdmin &&
+    isOwner.value &&
+    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_WITHDRAW) &&
+    statusUpper.value === 'PENDING_REVIEW',
+);
 const canReview = computed(() => {
-  if (statusUpper.value !== 'PENDING_REVIEW') {
+  if (statusUpper.value !== 'PENDING_REVIEW' || authStore.isReadOnlyAdmin || isSelfSubmitted.value) {
     return false;
   }
-  if (authStore.permissions.length === 0) {
-    return true;
-  }
-  return (
-    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE) ||
-    authStore.hasPermission(PERMISSIONS.BUSINESS_DAILY_REJECT)
-  );
+  return authStore.canReviewDaily;
 });
 
 const coreKpis = computed(() => {
@@ -359,10 +377,16 @@ function openLogin(): void {
         <view class="hero-meta-row">
           <text class="hero-meta-text">{{ getSourceTypeLabel(detail.sourceType) }}</text>
           <text class="hero-meta-dot">·</text>
-          <text class="hero-meta-text">版本 v{{ detail.version }}</text>
-          <text class="hero-meta-dot">·</text>
           <text class="hero-meta-text">上机 {{ detail.input?.onlineCount ?? 0 }} 人次</text>
         </view>
+      </view>
+
+      <!-- 超级管理员只读提示 -->
+      <view
+        v-if="authStore.isReadOnlyAdmin"
+        class="neg-banner"
+      >
+        <text class="neg-banner-text">系统超级管理员仅限查看数据，禁止修改、提交、撤回或审核操作。</text>
       </view>
 
       <!-- 错误提示 -->

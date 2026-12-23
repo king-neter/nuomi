@@ -1,18 +1,18 @@
-//! api-server：NBS HTTP 服务主入口库。
+//! api-server：HTTP 服务主入口库。
 //! 装配路由、CORS、链路追踪 `x-request-id` 与全链路接口调用审计中间件。
 
+use app_core::AppConfig;
+use audit::application::AuditService;
+use audit::infrastructure::NewApiAuditLog;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
 use axum::middleware::{self, Next};
 use axum::response::Response;
+use common::RequestId;
+use common::request_id::request_id_header_name;
 use http::header::{AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
 use http::{HeaderName, HeaderValue, Method};
-use nbs_app_core::AppConfig;
-use nbs_audit::application::AuditService;
-use nbs_audit::infrastructure::NewApiAuditLog;
-use nbs_common::RequestId;
-use nbs_common::request_id::request_id_header_name;
 use serde_json::{Map as JsonMap, Value as JsonValue};
 use std::net::SocketAddr;
 use std::time::Instant;
@@ -26,6 +26,7 @@ const MAX_AUDIT_JSON_CHARS: usize = 16 * 1024;
 pub mod bootstrap;
 pub mod routes;
 pub mod security;
+pub mod service_runtime;
 pub mod state;
 
 use security::AuditActorSlot;

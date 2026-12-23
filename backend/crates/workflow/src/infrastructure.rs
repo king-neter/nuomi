@@ -1,10 +1,10 @@
 //! 审批流数据访问层（基于 SeaORM 实体，不包含业务策略校验）。
 
-use chrono::Utc;
-use nbs_app_core::entities::{
+use app_core::entities::{
     business_daily, daily_report_reviews, roles, stores, user_roles, users, workflow_definitions,
     workflow_instances, workflow_nodes, workflow_tasks,
 };
+use chrono::Utc;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QueryOrder,

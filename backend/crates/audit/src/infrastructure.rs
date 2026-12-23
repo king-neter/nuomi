@@ -1,7 +1,7 @@
-//! nbs-audit Repository（负责 SeaORM 持久化业务变更审计与全链路接口调用审计）。
+//! audit Repository（负责 SeaORM 持久化业务变更审计与全链路接口调用审计）。
 
+use app_core::entities::{audit_logs, users};
 use chrono::Utc;
-use nbs_app_core::entities::{audit_logs, users};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,

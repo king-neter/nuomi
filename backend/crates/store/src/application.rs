@@ -1,1 +1,1 @@
-//! application layer placeholder for nbs-store.
+//! application layer placeholder for store.

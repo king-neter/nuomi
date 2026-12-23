@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-report.
+//! interfaces layer placeholder for report.

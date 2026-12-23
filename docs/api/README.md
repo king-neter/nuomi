@@ -1,13 +1,13 @@
-# NBS API 契约说明
+# API 契约说明
 
-本目录维护 NBS（糯米电竞门店经营数据管理系统，开发实施基线 V1.2）的 REST API 基础契约：
+本目录维护（糯米电竞门店经营数据管理系统，开发实施基线 V1.2）的 REST API 基础契约：
 
 - [openapi.yaml](./openapi.yaml)：OpenAPI 3.1.0 完整契约定义，供 React 管理后台、uni-app 微信小程序与 Rust/Axum 后端共用。
 
 ## 统一约定
 
 1. **路径前缀**：所有业务接口挂载于 `/api/v1`；存活探针同时暴露在根路径 `GET /healthz` 与 `GET /api/v1/health`。
-2. **错误结构**：统一返回 `{ code, message, requestId }`，与 Rust `nbs-common::ErrorBody` 保持一致；严禁暴露 SQL、堆栈、密钥或内部凭据。
+2. **错误结构**：统一返回 `{ code, message, requestId }`，与 Rust `common::ErrorBody` 保持一致；严禁暴露 SQL、堆栈、密钥或内部凭据。
 3. **链路追踪**：请求头支持 `x-request-id`，响应头原样回传或由服务端生成 UUID。
 4. **分页与排序白名单**：列表接口统一使用 `page`、`pageSize`、`sortBy`、`sortOrder`；`sortBy` 严格限定为各接口声明的白名单枚举值。
 5. **金额与日期**：金额字段统一使用十进制字符串（`DecimalAmount`），严禁使用浮点数；日期为 `YYYY-MM-DD`，时间戳为 RFC 3339 / ISO 8601。
@@ -23,17 +23,17 @@
 
 | 枚举 | 取值 | 对应 Rust 领域模块 |
 | --- | --- | --- |
-| `UserStatus` | `ACTIVE` / `DISABLED` / `LOCKED` | `nbs-auth` |
-| `DataScope` | `ALL` / `STORE` / `SELF` / `CUSTOM`（未实现默认拒绝） | `nbs-rbac` |
-| `MenuPlatform` | `ADMIN` / `MINIAPP` | `nbs-menu` |
-| `MenuType` | `DIRECTORY` / `MENU` / `PAGE` / `ACTION` | `nbs-menu` |
-| `DailyStatus` | `DRAFT` / `PENDING_REVIEW` / `REJECTED` / `APPROVED` / `LOCKED` | `nbs-workflow` / `nbs-business` |
-| `ReviewAction` | `SUBMIT` / `APPROVE` / `REJECT` / `WITHDRAW` / `LOCK` / `UNLOCK` | `nbs-workflow` |
+| `UserStatus` | `ACTIVE` / `DISABLED` / `LOCKED` | `auth` |
+| `DataScope` | `ALL` / `STORE` / `SELF` / `CUSTOM`（未实现默认拒绝） | `rbac` |
+| `MenuPlatform` | `ADMIN` / `MINIAPP` | `menu` |
+| `MenuType` | `DIRECTORY` / `MENU` / `PAGE` / `ACTION` | `menu` |
+| `DailyStatus` | `DRAFT` / `PENDING_REVIEW` / `REJECTED` / `APPROVED` / `LOCKED` | `workflow` / `business` |
+| `ReviewAction` | `SUBMIT` / `APPROVE` / `REJECT` / `WITHDRAW` / `LOCK` / `UNLOCK` | `workflow` |
   - `DailySourceType`：`MINI_PROGRAM` / `ADMIN_WEB` / `SYSTEM_CALCULATION`
-| `HistoricalVerificationStatus` | `NOT_HISTORICAL` / `PENDING_VERIFICATION` / `VERIFIED` / `REJECTED` | `nbs-business` |
+| `HistoricalVerificationStatus` | `NOT_HISTORICAL` / `PENDING_VERIFICATION` / `VERIFIED` / `REJECTED` | `business` |
 
 
-## 待确认项（`TODO(NBS-010)`）
+## 待确认项（`TODO(-010)`）
 
 以下内容必须取得原始营业 Excel 及计费/收银系统真实导出样本后方可冻结，当前契约仅保留占位结构，**不得猜测字段或财务公式**：
 

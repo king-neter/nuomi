@@ -1,5 +1,5 @@
 /**
- * 小程序本地静态路由白名单（与 src/pages.json 中预注册页面及 NBS V1.2 第 7.3 节一致）。
+ * 小程序本地静态路由白名单（与 src/pages.json 中预注册页面及 V1.2 第 7.3 节一致）。
  * 安全约束：
  * - 后端下发的 componentKey 只能命中本表；
  * - 未知 componentKey 或原型链属性名必须拒绝，严禁将后端字符串直接拼成任意跳转路径。
@@ -22,7 +22,6 @@ export type MiniappComponentKey = keyof typeof MINIAPP_PAGE_REGISTRY;
  */
 export const REGISTERED_TAB_PATHS: ReadonlySet<string> = new Set([
   '/pages/index/index',
-  '/pages/report/index',
   '/pages/user/index',
 ]);
 

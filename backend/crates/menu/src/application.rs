@@ -1,10 +1,10 @@
-//! nbs-menu Application Service（等价于 Java @Service）。
+//! menu Application Service（等价于 Java @Service）。
 
+use app_core::entities::menus;
+use audit::application::AuditService;
+use audit::infrastructure::NewAuditLog;
 use chrono::{DateTime, Utc};
-use nbs_app_core::entities::menus;
-use nbs_audit::application::AuditService;
-use nbs_audit::infrastructure::NewAuditLog;
-use nbs_common::AppError;
+use common::AppError;
 use sea_orm::{DatabaseConnection, Set, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;

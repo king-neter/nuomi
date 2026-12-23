@@ -2,7 +2,7 @@
   "name": "nuomi-business-system",
   "version": "0.1.0",
   "private": true,
-  "description": "NBS 糯米电竞门店经营数据管理系统 Monorepo",
+  "description": "糯米电竞门店经营数据管理系统 Monorepo",
   "packageManager": "pnpm@10.34.10",
   "engines": {
     "node": ">=22.0.0 <23.0.0"

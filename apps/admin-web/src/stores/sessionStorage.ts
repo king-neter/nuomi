@@ -1,6 +1,6 @@
 import type { UserProfile } from '../api/types';
 
-export const SESSION_STORAGE_KEY = 'nbs.admin.session';
+export const SESSION_STORAGE_KEY = '.admin.session';
 
 export interface StoredSession {
   accessToken: string;

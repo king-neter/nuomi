@@ -85,14 +85,19 @@ const summaryCells = computed(() => {
 onShow(() => {
   authStore.hydrateFromStorage();
   if (authStore.isAuthenticated) {
-    void loadReport();
+    if (authStore.canViewReports) {
+      void loadReport();
+    } else {
+      report.value = null;
+      errorText.value = null;
+    }
   } else {
     report.value = null;
   }
 });
 
 async function loadReport(): Promise<void> {
-  if (!authStore.accessToken) {
+  if (!authStore.accessToken || !authStore.canViewReports) {
     return;
   }
   loading.value = true;
@@ -151,6 +156,13 @@ function openLogin(): void {
       >
         前往登录
       </button>
+    </view>
+
+    <view
+      v-else-if="!authStore.canViewReports"
+      class="empty-card"
+    >
+      <text class="empty-text">当前角色无统计报表查看权限</text>
     </view>
 
     <template v-else>

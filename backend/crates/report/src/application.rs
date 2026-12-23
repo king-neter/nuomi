@@ -1,1 +1,1 @@
-//! application layer placeholder for nbs-report.
+//! application layer placeholder for report.

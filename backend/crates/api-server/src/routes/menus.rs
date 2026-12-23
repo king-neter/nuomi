@@ -3,9 +3,9 @@
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
+use common::AppError;
 use http::StatusCode;
-use nbs_common::AppError;
-use nbs_menu::application::{
+use menu::application::{
     CreateMenuCmd, MenuManageItemDto, MenuManageListResponse, MenuService, SortMenuItemCmd,
     SortMenusResponse, UpdateMenuCmd,
 };

@@ -180,18 +180,18 @@ impl std::error::Error for WorkflowError {}
 
 impl WorkflowError {
     /// 转换为统一 API 错误响应。
-    pub fn to_app_error(&self, request_id: Option<String>) -> nbs_common::AppError {
+    pub fn to_app_error(&self, request_id: Option<String>) -> common::AppError {
         match self {
             Self::InvalidStatus(_)
             | Self::InvalidAction(_)
             | Self::RejectReasonRequired
-            | Self::UnlockReasonRequired => nbs_common::AppError::BadRequest {
+            | Self::UnlockReasonRequired => common::AppError::BadRequest {
                 code: "WORKFLOW_BAD_REQUEST".to_owned(),
                 message: self.to_string(),
                 request_id,
             },
-            Self::SelfReviewNotAllowed => nbs_common::AppError::Forbidden { request_id },
-            Self::VersionConflict { .. } => nbs_common::AppError::Conflict {
+            Self::SelfReviewNotAllowed => common::AppError::Forbidden { request_id },
+            Self::VersionConflict { .. } => common::AppError::Conflict {
                 code: "VERSION_CONFLICT".to_owned(),
                 message: self.to_string(),
                 request_id,
@@ -203,7 +203,7 @@ impl WorkflowError {
             | Self::LockedRecordImmutable
             | Self::ApprovedRecordCannotBeDeleted
             | Self::DeleteNotAllowedInPendingReview
-            | Self::AdjustmentOnlyForApproved { .. } => nbs_common::AppError::Conflict {
+            | Self::AdjustmentOnlyForApproved { .. } => common::AppError::Conflict {
                 code: "WORKFLOW_STATE_CONFLICT".to_owned(),
                 message: self.to_string(),
                 request_id,

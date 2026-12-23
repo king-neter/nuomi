@@ -1,10 +1,10 @@
-//! NBS 后端 HTTP 服务启动入口（默认监听 `127.0.0.1:8080`）。
+//! 后端 HTTP 服务启动入口（默认监听 `127.0.0.1:8080`）。
 //! 启动时仅读取进程环境变量，不自动解析 `.env` 文件。
 
 use api_server::bootstrap::ensure_bootstrap_admin;
 use api_server::build_router;
 use api_server::state::AppState;
-use nbs_app_core::{AppConfig, AppInfra, connect_database, connect_redis};
+use app_core::{AppConfig, AppInfra, connect_database, connect_redis};
 use tokio::net::TcpListener;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
@@ -22,7 +22,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let addr = config.bind_addr();
-    tracing::info!(?config, addr = %addr, "starting NBS api-server");
+    tracing::info!(?config, addr = %addr, "starting api-server");
 
     let infra = match config.database_url.as_deref() {
         Some(db_url) => {
@@ -63,7 +63,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .with_graceful_shutdown(shutdown_signal())
     .await?;
 
-    tracing::info!("NBS api-server stopped cleanly");
+    tracing::info!("api-server stopped cleanly");
     Ok(())
 }
 
@@ -74,7 +74,7 @@ fn init_tracing(filter: &str, log_format: &str, log_dir: Option<&str>) -> Option
         Some(dir) => match std::fs::create_dir_all(dir).and_then(|()| {
             RollingFileAppender::builder()
                 .rotation(Rotation::DAILY)
-                .filename_prefix("nbs-api.log")
+                .filename_prefix("api-server.log")
                 .max_log_files(30)
                 .build(dir)
                 .map_err(std::io::Error::other)

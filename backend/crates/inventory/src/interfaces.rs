@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-inventory.
+//! interfaces layer placeholder for inventory.

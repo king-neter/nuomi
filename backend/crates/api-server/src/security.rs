@@ -1,15 +1,15 @@
 //! JWT 签发/校验、Redis 会话撤销检查与 Axum [`AuthUser`] 鉴权提取器。
 
+use app_core::AppConfig;
+use app_core::entities::{permissions, role_permissions, roles, user_roles, users};
+use auth::domain::{UserStatus, ensure_session_active};
 use axum::extract::FromRequestParts;
 use chrono::{DateTime, Utc};
+use common::{AppError, RequestId};
 use http::header::AUTHORIZATION;
 use http::request::Parts;
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
-use nbs_app_core::AppConfig;
-use nbs_app_core::entities::{permissions, role_permissions, roles, user_roles, users};
-use nbs_auth::domain::{UserStatus, ensure_session_active};
-use nbs_common::{AppError, RequestId};
-use nbs_rbac::domain::validate_permission_code;
+use rbac::domain::validate_permission_code;
 use redis::AsyncCommands;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
@@ -18,7 +18,7 @@ use uuid::Uuid;
 
 use crate::state::AppState;
 
-pub use nbs_app_core::password::{hash_password, verify_password};
+pub use app_core::password::{hash_password, verify_password};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TokenClaims {
@@ -163,6 +163,20 @@ impl AuthUser {
         Err(AppError::Forbidden {
             request_id: self.request_id.clone(),
         })
+    }
+
+    pub fn is_super_admin(&self) -> bool {
+        self.role_codes.iter().any(|r| r == "SUPER_ADMIN")
+    }
+
+    /// 系统超级管理员（`SUPER_ADMIN`）对业务数据保持严格只读，禁止新增、修改、提交、撤回、审核、锁定或更正。
+    pub fn ensure_can_mutate_business_data(&self) -> Result<(), AppError> {
+        if self.is_super_admin() {
+            return Err(AppError::Forbidden {
+                request_id: self.request_id.clone(),
+            });
+        }
+        Ok(())
     }
 }
 

@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-product.
+//! interfaces layer placeholder for product.

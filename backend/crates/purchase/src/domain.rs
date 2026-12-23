@@ -1,1 +1,1 @@
-//! domain layer placeholder for nbs-purchase.
+//! domain layer placeholder for purchase.

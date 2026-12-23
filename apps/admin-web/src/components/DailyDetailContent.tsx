@@ -97,16 +97,16 @@ export function DailyDetailContent({ record }: DailyDetailContentProps) {
             { key: 'totalRevenue', label: '营业总收入', children: <MoneyText value={calculated.totalRevenue} strong /> },
             { key: 'cashShouldDeposit', label: '现金应存', children: <MoneyText value={calculated.cashShouldDeposit} strong /> },
             { key: 'netFeeGrandTotal', label: '网费总计（含赠送/奖励）', children: <MoneyText value={calculated.netFeeGrandTotal} /> },
-            { key: 'orderRate', label: '点单率', children: <span className="nbs-tabular">{formatPercent(calculated.orderRate)}</span> },
-            { key: 'avgDuration', label: '人均上机时长', children: <span className="nbs-tabular">{formatPlainDecimal(calculated.avgDuration)} 小时</span> },
+            { key: 'orderRate', label: '点单率', children: <span className="tabular">{formatPercent(calculated.orderRate)}</span> },
+            { key: 'avgDuration', label: '人均上机时长', children: <span className="tabular">{formatPlainDecimal(calculated.avgDuration)} 小时</span> },
             { key: 'avgSpendPerPerson', label: '客单价', children: <MoneyText value={calculated.avgSpendPerPerson} /> },
-            { key: 'occupancyRate', label: '上座率', children: <span className="nbs-tabular">{formatPercent(calculated.occupancyRate)}</span> },
+            { key: 'occupancyRate', label: '上座率', children: <span className="tabular">{formatPercent(calculated.occupancyRate)}</span> },
             { key: 'revenuePerSeat', label: '机效（单机营收）', children: <MoneyText value={calculated.revenuePerSeat} /> },
             {
               key: 'electricityPerSeatHour',
               label: '单机时耗电',
               children: calculated.electricityPerSeatHour
-                ? <span className="nbs-tabular">{formatPlainDecimal(calculated.electricityPerSeatHour, 4)} 度/机·时</span>
+                ? <span className="tabular">{formatPlainDecimal(calculated.electricityPerSeatHour, 4)} 度/机·时</span>
                 : '-',
             },
           ]}
@@ -130,11 +130,11 @@ export function DailyDetailContent({ record }: DailyDetailContentProps) {
                   if (field.kind === 'money') {
                     content = <MoneyText value={val as string} />;
                   } else if (field.kind === 'integer') {
-                    content = <span className="nbs-tabular">{formatInteger(val as number)} {field.unit ?? ''}</span>;
+                    content = <span className="tabular">{formatInteger(val as number)} {field.unit ?? ''}</span>;
                   } else {
                     content = val === null || val === undefined || val === ''
                       ? '-'
-                      : <span className="nbs-tabular">{formatPlainDecimal(val as string)} {field.unit ?? ''}</span>;
+                      : <span className="tabular">{formatPlainDecimal(val as string)} {field.unit ?? ''}</span>;
                   }
                   return {
                     key: field.name,

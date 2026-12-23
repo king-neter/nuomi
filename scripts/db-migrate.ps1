@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-  NBS PostgreSQL migration and idempotent seed runner (Windows PowerShell).
+  PostgreSQL migration and idempotent seed runner (Windows PowerShell).
 .DESCRIPTION
   Tracks applied SQL migrations in schema_migrations with SHA-256 checksums,
   runs each migration atomically inside a transaction, and executes idempotent
   seed SQL files. Never echoes DATABASE_URL or passwords.
 .EXAMPLE
-  $env:DATABASE_URL = "postgres://nbs_dev:***@127.0.0.1:5432/nbs_dev"
+  $env:DATABASE_URL = "postgres://nuomi:***@127.0.0.1:5432/nuomi"
   .\scripts\db-migrate.ps1 -Mode all
 #>
 [CmdletBinding()]

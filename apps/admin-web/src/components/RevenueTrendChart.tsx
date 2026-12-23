@@ -142,16 +142,16 @@ export function RevenueTrendChart({
       </div>
 
       {/* 堆叠柱状趋势图 */}
-      <div className="nbs-trend-wrap">
-        <div className="nbs-trend-chart">
-          <div className="nbs-trend-grid" role="img" aria-label="每日网费与商品堆叠营收趋势图">
+      <div className="trend-wrap">
+        <div className="trend-chart">
+          <div className="trend-grid" role="img" aria-label="每日网费与商品堆叠营收趋势图">
             {ticks.map((ratio) => (
               <div
                 key={ratio}
-                className="nbs-trend-grid-line"
+                className="trend-grid-line"
                 style={{ bottom: `${ratio * 100}%` }}
               >
-                <span className="nbs-trend-grid-label">
+                <span className="trend-grid-label">
                   {formatAxisTick(chartData.niceMax * ratio)}
                 </span>
               </div>
@@ -165,7 +165,7 @@ export function RevenueTrendChart({
               return (
                 <div
                   key={row.raw.businessDate}
-                  className={`nbs-trend-bar-col${isActive ? ' nbs-trend-bar-col--active' : ''}`}
+                  className={`trend-bar-col${isActive ? ' trend-bar-col--active' : ''}`}
                   tabIndex={0}
                   onMouseEnter={() => setActiveDate(row.raw.businessDate)}
                   onFocus={() => setActiveDate(row.raw.businessDate)}
@@ -173,14 +173,14 @@ export function RevenueTrendChart({
                   aria-label={`${row.raw.businessDate} 总营业收入 ${formatCurrency(row.raw.totalRevenue)}`}
                 >
                   <div
-                    className="nbs-trend-stack"
+                    className="trend-stack"
                     style={{ height: `${Math.max(barHeightPct, row.stackSum > 0 ? 2 : 0)}%` }}
                   >
                     {row.goods > 0 && (
-                      <div className="nbs-trend-seg-goods" style={{ height: `${goodsShare}%` }} />
+                      <div className="trend-seg-goods" style={{ height: `${goodsShare}%` }} />
                     )}
                     {row.net > 0 && (
-                      <div className="nbs-trend-seg-net" style={{ height: `${netShare}%` }} />
+                      <div className="trend-seg-net" style={{ height: `${netShare}%` }} />
                     )}
                   </div>
                 </div>
@@ -188,9 +188,9 @@ export function RevenueTrendChart({
             })}
           </div>
 
-          <div className="nbs-trend-x-labels">
+          <div className="trend-x-labels">
             {chartData.parsed.map((row) => (
-              <div key={row.raw.businessDate} className="nbs-trend-x-label">
+              <div key={row.raw.businessDate} className="trend-x-label">
                 {formatShortDate(row.raw.businessDate)}
               </div>
             ))}
@@ -200,19 +200,19 @@ export function RevenueTrendChart({
 
       {/* 选中/悬停当日详情 */}
       {activeRow && (
-        <div className="nbs-trend-tooltip-card">
+        <div className="trend-tooltip-card">
           <Tag color="blue" style={{ marginInlineEnd: 0 }}>
             {activeRow.raw.businessDate}
           </Tag>
           <span>
             总营收：
-            <Typography.Text strong className="nbs-tabular">
+            <Typography.Text strong className="tabular">
               {formatCurrency(activeRow.raw.totalRevenue)}
             </Typography.Text>
           </span>
           <span>
             网费：
-            <Typography.Text strong className="nbs-tabular" style={{ color: '#1677ff' }}>
+            <Typography.Text strong className="tabular" style={{ color: '#1677ff' }}>
               {formatCurrency(activeRow.raw.netFeeTotal)}
             </Typography.Text>
             {activeRow.stackSum > 0 && (
@@ -223,7 +223,7 @@ export function RevenueTrendChart({
           </span>
           <span>
             商品：
-            <Typography.Text strong className="nbs-tabular" style={{ color: '#08979c' }}>
+            <Typography.Text strong className="tabular" style={{ color: '#08979c' }}>
               {formatCurrency(activeRow.raw.goodsTotal)}
             </Typography.Text>
             {activeRow.stackSum > 0 && (
@@ -234,13 +234,13 @@ export function RevenueTrendChart({
           </span>
           <span>
             上座率：
-            <Typography.Text strong className="nbs-tabular">
+            <Typography.Text strong className="tabular">
               {formatPercent(activeRow.raw.occupancyRate)}
             </Typography.Text>
           </span>
           <span>
             上机人次：
-            <Typography.Text strong className="nbs-tabular">
+            <Typography.Text strong className="tabular">
               {formatInteger(activeRow.raw.onlineCount)}
             </Typography.Text>
           </span>

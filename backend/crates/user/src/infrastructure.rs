@@ -1,7 +1,7 @@
-//! nbs-user Repository（SeaORM Entity，等价于 Java Mapper/Repository）。
+//! user Repository（SeaORM Entity，等价于 Java Mapper/Repository）。
 
+use app_core::entities::{roles, user_roles, users};
 use chrono::Utc;
-use nbs_app_core::entities::{roles, user_roles, users};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DbErr,
     EntityTrait, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,

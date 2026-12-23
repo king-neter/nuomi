@@ -1,7 +1,7 @@
-//! nbs-menu Repository（SeaORM Entity，零裸 SQL）。
+//! menu Repository（SeaORM Entity，零裸 SQL）。
 
+use app_core::entities::{menus, role_menus, roles, user_roles};
 use chrono::Utc;
-use nbs_app_core::entities::{menus, role_menus, roles, user_roles};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
     PaginatorTrait, QueryFilter, QueryOrder, Set,

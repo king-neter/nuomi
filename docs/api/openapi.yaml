@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: NBS 糯米电竞门店经营数据管理系统 API
+  title: 糯米电竞门店经营数据管理系统 API
   version: 0.1.0
   description: |
-    NBS（开发实施基线 V1.2）REST API 基础契约，供 React 管理后台与 uni-app 微信小程序共用。
+   （开发实施基线 V1.2）REST API 基础契约，供 React 管理后台与 uni-app 微信小程序共用。
 
     通用约定（第 10.1 节）：
     - 所有业务接口统一挂载于 `/api/v1` 前缀；服务另在根路径提供 `GET /healthz` 存活探针。
@@ -20,7 +20,7 @@ info:
 
 servers:
   - url: /api/v1
-    description: NBS API v1 基础路径
+    description: API v1 基础路径
 
 tags:
   - name: Health
@@ -1182,7 +1182,7 @@ paths:
       tags: [Reports]
       operationId: getOverviewReport
       summary: 经营总览
-      description: 仅汇总 `APPROVED`/`LOCKED`（且非未核实/被拒历史）记录。财务指标口径 `TODO(NBS-010)`。
+      description: 仅汇总 `APPROVED`/`LOCKED`（且非未核实/被拒历史）记录。财务指标口径 `TODO(-010)`。
       x-permission: business:report:daily
       parameters:
         - $ref: "#/components/parameters/RequestIdHeader"
@@ -1247,7 +1247,7 @@ paths:
       tags: [Reports]
       operationId: getMonthlyReport
       summary: 月报汇总报表
-      description: 从已审核通过/已锁定日报汇总。指标口径与公式 `TODO(NBS-010)`。
+      description: 从已审核通过/已锁定日报汇总。指标口径与公式 `TODO(-010)`。
       x-permission: business:report:monthly
       parameters:
         - $ref: "#/components/parameters/RequestIdHeader"
@@ -1276,7 +1276,7 @@ paths:
       tags: [Reports]
       operationId: getTrendsReport
       summary: 经营趋势
-      description: 仅统计正式有效数据。趋势指标口径 `TODO(NBS-010)`。
+      description: 仅统计正式有效数据。趋势指标口径 `TODO(-010)`。
       x-permission: business:report:monthly
       parameters:
         - $ref: "#/components/parameters/RequestIdHeader"
@@ -1984,7 +1984,7 @@ components:
       properties:
         categoryCode:
           type: string
-          description: "TODO(NBS-010): 具体业务分类枚举待确认"
+          description: "TODO(-010): 具体业务分类枚举待确认"
         amount:
           $ref: "#/components/schemas/DecimalAmount"
         sourceType:
@@ -2186,7 +2186,7 @@ components:
           maxLength: 500
         afterData:
           type: object
-          description: "TODO(NBS-010): 更正目标结构随最终日报字段字典冻结。"
+          description: "TODO(-010): 更正目标结构随最终日报字段字典冻结。"
 
     ReportAdjustment:
       type: object
@@ -2241,7 +2241,7 @@ components:
           minimum: 0
         metrics:
           type: object
-          description: "TODO(NBS-010): 待确认计算口径的经营汇总字段容器"
+          description: "TODO(-010): 待确认计算口径的经营汇总字段容器"
           additionalProperties: true
 
     DailyReportSummary:
@@ -2262,7 +2262,7 @@ components:
           $ref: "#/components/schemas/DailyStatus"
         metrics:
           type: object
-          description: "TODO(NBS-010): 待确认计算口径字段"
+          description: "TODO(-010): 待确认计算口径字段"
           additionalProperties: true
 
     MonthlyReportSummary:
@@ -2282,7 +2282,7 @@ components:
           minimum: 0
         metrics:
           type: object
-          description: "TODO(NBS-010): 待确认计算口径字段"
+          description: "TODO(-010): 待确认计算口径字段"
           additionalProperties: true
 
     TrendPoint:
@@ -2295,5 +2295,5 @@ components:
           format: date
         metrics:
           type: object
-          description: "TODO(NBS-010): 待确认计算口径字段"
+          description: "TODO(-010): 待确认计算口径字段"
           additionalProperties: true

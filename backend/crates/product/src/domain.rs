@@ -1,1 +1,1 @@
-//! domain layer placeholder for nbs-product.
+//! domain layer placeholder for product.

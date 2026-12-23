@@ -1,17 +1,17 @@
 //! 管理后台首页系统总览路由（`GET /dashboard/summary`）。
 //! 汇总门店/用户/角色/菜单统计、近期审计日志与基础设施健康状态。
 
+use audit::application::{AuditLogDto, AuditService};
+use audit::infrastructure::AuditRepository;
 use axum::Json;
 use axum::extract::State;
-use nbs_audit::application::{AuditLogDto, AuditService};
-use nbs_audit::infrastructure::AuditRepository;
-use nbs_business::infrastructure::StoreRepository;
-use nbs_common::AppError;
-use nbs_menu::infrastructure::MenuRepository;
-use nbs_rbac::infrastructure::RbacRepository;
-use nbs_user::infrastructure::UserRepository;
+use business::infrastructure::StoreRepository;
+use common::AppError;
+use menu::infrastructure::MenuRepository;
+use rbac::infrastructure::RbacRepository;
 use redis::AsyncCommands;
 use serde::Serialize;
+use user::infrastructure::UserRepository;
 use uuid::Uuid;
 
 use crate::security::AuthUser;
@@ -77,7 +77,7 @@ pub async fn get_dashboard_summary(
 
     let redis_status = match state.redis() {
         None => "disabled",
-        Some(mut conn) => match conn.get::<_, Option<String>>("__nbs_health_ping__").await {
+        Some(mut conn) => match conn.get::<_, Option<String>>("__health_ping__").await {
             Ok(_) => "ok",
             Err(_) => "error",
         },

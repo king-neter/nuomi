@@ -3,11 +3,11 @@
 
 use axum::Json;
 use axum::extract::{Query, State};
-use chrono::Utc;
-use nbs_business::application::{
+use business::application::{
     MonthlyReportResponse, OverviewResponse, ReportService, TrendPointDto,
 };
-use nbs_common::AppError;
+use chrono::Utc;
+use common::AppError;
 use serde::{Deserialize, Serialize};
 
 use crate::security::AuthUser;
@@ -30,11 +30,7 @@ pub async fn get_monthly_report(
     auth_user: AuthUser,
     Query(query): Query<MonthQuery>,
 ) -> Result<Json<MonthlyReportResponse>, AppError> {
-    auth_user.require_any_permission(&[
-        "business:report:monthly",
-        "business:report:daily",
-        "business:daily:list",
-    ])?;
+    auth_user.require_any_permission(&["business:report:monthly", "business:report:daily"])?;
     let db = state.require_db(auth_user.request_id.clone())?;
     let month = query
         .month
@@ -49,6 +45,7 @@ pub async fn get_overview_report(
     auth_user: AuthUser,
     Query(query): Query<MonthQuery>,
 ) -> Result<Json<OverviewResponse>, AppError> {
+    auth_user.require_any_permission(&["business:report:monthly", "business:report:daily"])?;
     let db = state.require_db(auth_user.request_id.clone())?;
     let month = query
         .month
@@ -63,6 +60,7 @@ pub async fn get_trends_report(
     auth_user: AuthUser,
     Query(query): Query<MonthQuery>,
 ) -> Result<Json<TrendsResponse>, AppError> {
+    auth_user.require_any_permission(&["business:report:monthly", "business:report:daily"])?;
     let db = state.require_db(auth_user.request_id.clone())?;
     let month = query
         .month

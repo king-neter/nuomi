@@ -1,4 +1,4 @@
-//! nbs-app-core：应用基础设施核心层。
+//! app-core：应用基础设施核心层。
 //! 统一封装环境变量配置、PostgreSQL/Redis 连接池、Argon2id 密码哈希以及 16 张表 SeaORM Entity。
 
 pub mod config;

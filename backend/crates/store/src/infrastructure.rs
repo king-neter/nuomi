@@ -1,1 +1,1 @@
-//! infrastructure layer placeholder for nbs-store.
+//! infrastructure layer placeholder for store.

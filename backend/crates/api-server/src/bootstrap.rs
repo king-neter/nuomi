@@ -1,6 +1,6 @@
-use nbs_app_core::AppConfig;
-use nbs_app_core::entities::{roles, user_roles, users};
-use nbs_app_core::password::hash_password;
+use app_core::AppConfig;
+use app_core::entities::{roles, user_roles, users};
+use app_core::password::hash_password;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set,
     TransactionTrait,
@@ -16,7 +16,7 @@ pub async fn ensure_bootstrap_admin(db: &DatabaseConnection, config: &AppConfig)
         return;
     };
     if password.len() < 8 {
-        tracing::warn!("NBS_BOOTSTRAP_ADMIN_PASSWORD length < 8, skipping bootstrap admin");
+        tracing::warn!("BOOTSTRAP_ADMIN_PASSWORD length < 8, skipping bootstrap admin");
         return;
     }
 

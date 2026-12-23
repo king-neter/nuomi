@@ -1,1 +1,1 @@
-//! domain layer placeholder for nbs-report.
+//! domain layer placeholder for report.

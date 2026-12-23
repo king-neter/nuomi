@@ -1,5 +1,5 @@
 [package]
-name = "nbs-audit"
+name = "audit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,8 +7,8 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
-nbs-app-core.workspace = true
-nbs-common.workspace = true
+app-core.workspace = true
+common.workspace = true
 sea-orm.workspace = true
 serde.workspace = true
 serde_json.workspace = true

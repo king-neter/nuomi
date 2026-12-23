@@ -1,9 +1,9 @@
-//! nbs-business Repository（SeaORM Entity，等价于 Java Mapper/Repository，零裸 SQL）。
+//! business Repository（SeaORM Entity，等价于 Java Mapper/Repository，零裸 SQL）。
 
-use chrono::{NaiveDate, Utc};
-use nbs_app_core::entities::{
+use app_core::entities::{
     business_daily, daily_metrics, daily_report_reviews, report_adjustments, stores, users,
 };
+use chrono::{NaiveDate, Utc};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
     PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Set,

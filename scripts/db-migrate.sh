@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# NBS PostgreSQL migration and idempotent seed runner.
+# PostgreSQL migration and idempotent seed runner.
 # Usage:
 #   DATABASE_URL="postgres://..." ./scripts/db-migrate.sh [--all|--migrate-only|--seed-only|--status]
 #   Or pass --docker-container <name> with PGUSER/PGDATABASE (and optional PGPASSWORD via env).

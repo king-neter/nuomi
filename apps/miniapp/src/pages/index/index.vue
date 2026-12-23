@@ -18,7 +18,7 @@ import {
   isNegativeDecimal,
   shiftMonth,
 } from '@/utils/business';
-import { getMenuVisualMeta, isServiceHealthy } from '@/utils/display';
+import { getMenuVisualMeta } from '@/utils/display';
 
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
@@ -30,8 +30,6 @@ const overviewLoading = ref(false);
 const overviewError = ref<string | null>(null);
 const activeMonth = computed(() => businessCtx.selectedMonth || DEFAULT_BUSINESS_MONTH);
 
-const dbHealthy = computed(() => isServiceHealthy(dashboardStore.summary?.databaseStatus));
-const redisHealthy = computed(() => isServiceHealthy(dashboardStore.summary?.redisStatus));
 // 首页、个人中心属于底部默认固定导航，不作为动态业务菜单重复渲染
 const FIXED_NAV_KEYS = new Set(['mini.home', 'mini.profile']);
 const dynamicMenus = computed<MiniappEntryItem[]>(() =>
@@ -90,8 +88,9 @@ onShow(() => {
 });
 
 async function loadOverview(): Promise<void> {
-  if (!authStore.accessToken) {
+  if (!authStore.accessToken || !authStore.canViewReports) {
     overview.value = null;
+    overviewError.value = null;
     return;
   }
   overviewLoading.value = true;
@@ -114,38 +113,19 @@ async function loadOverview(): Promise<void> {
 }
 
 async function loadAll(): Promise<void> {
-  const tasks: Promise<unknown>[] = [loadOverview(), dashboardStore.refreshSummary()];
   if (!authStore.user || authStore.permissions.length === 0) {
-    tasks.push(authStore.refreshProfile());
+    await authStore.refreshProfile();
+  }
+  const tasks: Promise<unknown>[] = [];
+  if (authStore.canViewReports) {
+    tasks.push(loadOverview(), dashboardStore.refreshSummary());
+  } else {
+    overview.value = null;
   }
   if (menuStore.menuVersion === null && !menuStore.loading) {
     tasks.push(menuStore.refreshMenus());
   }
   await Promise.all(tasks);
-}
-
-async function handleRefreshMenus(): Promise<void> {
-  if (!authStore.isAuthenticated) {
-    openLogin();
-    return;
-  }
-  const [menuOk] = await Promise.all([
-    menuStore.refreshMenus(),
-    loadOverview(),
-    dashboardStore.refreshSummary(),
-    authStore.refreshProfile(),
-  ]);
-  if (menuOk) {
-    uni.showToast({
-      title: `菜单已更新 v${menuStore.menuVersion ?? ''}`,
-      icon: 'success',
-    });
-  } else if (menuStore.error) {
-    uni.showToast({
-      title: '菜单刷新失败',
-      icon: 'none',
-    });
-  }
 }
 
 function handleOpenMenu(componentKey: string): void {
@@ -177,7 +157,7 @@ function openReview(): void {
 }
 
 function openReport(): void {
-  uni.switchTab({ url: '/pages/report/index' });
+  uni.navigateTo({ url: '/pages/report/index' });
 }
 
 function openEntry(): void {
@@ -210,7 +190,7 @@ function openProfile(): void {
           <text class="brand-chip-text">糯米电竞门店助手</text>
         </view>
         <text
-          v-if="authStore.isAuthenticated"
+          v-if="authStore.isAuthenticated && authStore.canViewReports"
           class="store-pill"
         >
           {{ heroStoreName }}
@@ -250,7 +230,7 @@ function openProfile(): void {
         v-else
         class="hero-guest"
       >
-        <text class="guest-title">欢迎使用 NBS 移动端</text>
+        <text class="guest-title">欢迎使用 糯米电竞移动端</text>
         <text class="guest-desc">登录后查看门店真实营业概览、日报录入、店长审核与经营月报。</text>
         <button
           class="hero-login-btn"
@@ -279,9 +259,9 @@ function openProfile(): void {
       </button>
     </view>
 
-    <!-- 已登录：真实营业概览卡 -->
+    <!-- 已登录：真实营业概览卡（仅具备统计权限的角色可见） -->
     <view
-      v-if="authStore.isAuthenticated"
+      v-if="authStore.isAuthenticated && authStore.canViewReports"
       class="section-card overview-card"
     >
       <view class="section-header">
@@ -362,7 +342,7 @@ function openProfile(): void {
 
         <!-- 待审核提醒条 -->
         <view
-          v-if="overview.pendingDays > 0"
+          v-if="overview.pendingDays > 0 && authStore.canReviewDaily"
           class="pending-banner"
           @tap="openReview"
         >
@@ -394,7 +374,7 @@ function openProfile(): void {
 
         <!-- 待审核日报速览 -->
         <view
-          v-if="overview.pendingReviews && overview.pendingReviews.length > 0"
+          v-if="overview.pendingReviews && overview.pendingReviews.length > 0 && (authStore.canReviewDaily || authStore.isReadOnlyAdmin)"
           class="pending-list"
         >
           <view class="pending-list-head">
@@ -414,7 +394,7 @@ function openProfile(): void {
           >
             <view class="pending-row-left">
               <text class="pending-date">{{ row.businessDate }}</text>
-              <text class="pending-meta">{{ row.createdByName || '员工提交' }} · v{{ row.version }}</text>
+              <text class="pending-meta">{{ row.createdByName || '员工提交' }}</text>
             </view>
             <text class="pending-amount">{{ formatMoney(row.calculated.totalRevenue) }}</text>
           </view>
@@ -464,17 +444,6 @@ function openProfile(): void {
       <view class="section-header">
         <view class="section-title-group">
           <text class="section-title">功能菜单</text>
-          <text class="version-badge">
-            {{ menuStore.menuVersion !== null ? `v${menuStore.menuVersion}` : '未拉取' }}
-          </text>
-        </view>
-        <view
-          class="mini-action-btn primary"
-          @tap="handleRefreshMenus"
-        >
-          <text class="mini-action-text primary">
-            {{ menuStore.loading ? '同步中...' : '↻ 刷新菜单' }}
-          </text>
         </view>
       </view>
 
@@ -525,33 +494,6 @@ function openProfile(): void {
         <text class="rejected-tip-text">
           已安全拦截未注册组件：{{ menuStore.rejectedKeys.join(', ') }}
         </text>
-      </view>
-    </view>
-
-    <!-- 已登录：简洁服务状态条 -->
-    <view
-      v-if="authStore.isAuthenticated && dashboardStore.summary"
-      class="infra-strip"
-    >
-      <view
-        class="infra-pill"
-        :class="dbHealthy ? 'healthy' : 'warn'"
-      >
-        <view class="infra-dot" />
-        <text class="infra-label">DB</text>
-        <text class="infra-status">{{ dashboardStore.summary.databaseStatus }}</text>
-      </view>
-      <view
-        class="infra-pill"
-        :class="redisHealthy ? 'healthy' : 'warn'"
-      >
-        <view class="infra-dot" />
-        <text class="infra-label">Redis</text>
-        <text class="infra-status">{{ dashboardStore.summary.redisStatus }}</text>
-      </view>
-      <view class="infra-pill info">
-        <text class="infra-label">门店</text>
-        <text class="infra-status">{{ dashboardStore.summary.storeCount }} 家</text>
       </view>
     </view>
 

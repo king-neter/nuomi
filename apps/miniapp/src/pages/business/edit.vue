@@ -17,6 +17,7 @@ import {
   buildRawInputPayload,
   createEmptyRawInputForm,
   formatApiError,
+  formatMoney,
   getStatusMeta,
   getTodayDate,
   isNegativeDecimal,
@@ -50,6 +51,22 @@ const storeNames = computed(() => stores.value.map((s) => `${s.storeName}（${s.
 const editingStatusMeta = computed(() => getStatusMeta(editingStatus.value));
 const cashIsNegative = computed(() => isNegativeDecimal(form.value.netFeeCash));
 
+const editingUserId = ref<string | null>(null);
+const isEditingOwnRecord = computed(() => {
+  if (!isEditMode.value) {
+    return true;
+  }
+  return Boolean(editingUserId.value && authStore.user?.id && editingUserId.value === authStore.user.id);
+});
+const canSubmitForm = computed(() => {
+  if (authStore.isReadOnlyAdmin) {
+    return false;
+  }
+  if (isEditMode.value) {
+    return authStore.canUpdateDaily && isEditingOwnRecord.value && canEditCurrent.value;
+  }
+  return authStore.canCreateDaily;
+});
 const canEditCurrent = computed(() => {
   if (!editingStatus.value) {
     return true;
@@ -57,6 +74,87 @@ const canEditCurrent = computed(() => {
   const upper = editingStatus.value.toUpperCase();
   return upper === 'DRAFT' || upper === 'REJECTED';
 });
+
+function parsePreviewNumber(raw: string): number {
+  const n = Number(String(raw ?? '').trim());
+  return Number.isFinite(n) ? n : 0;
+}
+
+const previewTotals = computed(() => {
+  const f = form.value;
+  const netFeeOffline = parsePreviewNumber(f.netFeeThirdParty) + parsePreviewNumber(f.netFeeCash);
+  const onlineGroupTotal = parsePreviewNumber(f.meituanAmount) + parsePreviewNumber(f.douyinAmount);
+  const netFeeTotal = netFeeOffline + onlineGroupTotal;
+
+  const normalGoodsTotal =
+    parsePreviewNumber(f.noodleSausageTissue) +
+    parsePreviewNumber(f.snacks) +
+    parsePreviewNumber(f.fridgeDrinks) +
+    parsePreviewNumber(f.homemadeGoods);
+  const goodsTotal =
+    normalGoodsTotal +
+    parsePreviewNumber(f.errandCigaretteBetelnut) +
+    parsePreviewNumber(f.riceNoodles) +
+    parsePreviewNumber(f.teaWater) +
+    parsePreviewNumber(f.prizeParkingVoucher);
+
+  const totalRevenue = netFeeTotal + goodsTotal;
+  const cashShouldDeposit = totalRevenue - onlineGroupTotal - parsePreviewNumber(f.thirdPartyTotal);
+  const reconcileSum =
+    parsePreviewNumber(f.thirdPartyTotal) +
+    parsePreviewNumber(f.bossReward) +
+    parsePreviewNumber(f.rechargeGift);
+
+  return {
+    netFeeTotal,
+    goodsTotal,
+    totalRevenue,
+    cashShouldDeposit,
+    reconcileSum,
+  };
+});
+
+function formatPreviewMoney(value: number): string {
+  return formatMoney(value.toFixed(2));
+}
+
+function getGroupSummary(groupId: string): string | null {
+  const p = previewTotals.value;
+  if (groupId === 'netFee') {
+    return `小计 ${formatPreviewMoney(p.netFeeTotal)}`;
+  }
+  if (groupId === 'goods') {
+    return `小计 ${formatPreviewMoney(p.goodsTotal)}`;
+  }
+  if (groupId === 'reconcile') {
+    return `应存 ${formatPreviewMoney(p.cashShouldDeposit)}`;
+  }
+  return null;
+}
+
+function getShortLabel(label: string): string {
+  return label.replace('（选填）', '');
+}
+
+function handleFieldFocus(key: keyof RawInputFormState): void {
+  const current = String(form.value[key] ?? '').trim();
+  if (current === '0' || current === '0.00' || current === '0.0') {
+    form.value[key] = '';
+  }
+}
+
+function handleFieldBlur(key: keyof RawInputFormState, kind: string): void {
+  const current = String(form.value[key] ?? '').trim();
+  if (!current) {
+    if (kind === 'electricity') {
+      form.value[key] = '';
+    } else if (kind === 'int') {
+      form.value[key] = '0';
+    } else {
+      form.value[key] = '0.00';
+    }
+  }
+}
 
 onLoad((options) => {
   const opts = options as Record<string, string | undefined> | undefined;
@@ -83,8 +181,10 @@ async function initPage(): Promise<void> {
 
   if (targetId) {
     await loadEditingRecord(targetId);
-  } else if (targetDate && !isEditMode.value) {
-    businessDate.value = targetDate;
+  } else if (!isEditMode.value) {
+    // 小程序默认且仅允许填报当日
+    businessDate.value = getTodayDate();
+    void targetDate;
   }
 }
 
@@ -120,6 +220,7 @@ async function loadEditingRecord(id: string): Promise<void> {
     editingId.value = detail.id;
     editingVersion.value = detail.version;
     editingStatus.value = detail.status;
+    editingUserId.value = detail.createdBy ?? null;
     businessDate.value = detail.businessDate;
     remark.value = detail.remark ?? '';
     form.value = rawInputDtoToForm(detail.input);
@@ -138,14 +239,11 @@ function handleStoreChange(e: { detail: { value: string | number } }): void {
   selectedStoreIndex.value = Number(e.detail.value) || 0;
 }
 
-function handleDateChange(e: { detail: { value: string } }): void {
-  businessDate.value = e.detail.value;
-}
-
 function handleResetNew(): void {
   editingId.value = null;
   editingVersion.value = 1;
   editingStatus.value = null;
+  editingUserId.value = null;
   businessDate.value = getTodayDate();
   remark.value = '';
   form.value = createEmptyRawInputForm();
@@ -172,6 +270,9 @@ async function handleSave(submitAfterSave: boolean): Promise<void> {
     errorText.value = '请先选择门店';
     uni.showToast({ title: '请先选择门店', icon: 'none' });
     return;
+  }
+  if (!isEditMode.value && businessDate.value !== getTodayDate()) {
+    businessDate.value = getTodayDate();
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate.value)) {
     errorText.value = '请选择正确的营业日期（YYYY-MM-DD）';
@@ -262,7 +363,7 @@ function openLogin(): void {
       class="guest-card"
     >
       <text class="guest-title">请先登录后录入日报</text>
-      <text class="guest-desc">录入后的网费总收入、商品总收入、现金应存、上座率与机效将由 Rust 后端 Decimal 引擎统一计算。</text>
+      <text class="guest-desc">登录后即可快速填报每日经营数据并提交审核。</text>
       <button
         class="primary-btn"
         @tap="openLogin"
@@ -271,98 +372,136 @@ function openLogin(): void {
       </button>
     </view>
 
+    <template v-else-if="!isEditMode && !authStore.canCreateDaily && !authStore.isReadOnlyAdmin">
+      <view class="guest-card">
+        <text class="guest-title">当前角色无录入权限</text>
+        <text class="guest-desc">仅员工与门店经营管理员可录入或修改日报数据。</text>
+      </view>
+    </template>
+
     <template v-else>
-      <!-- 顶部基础信息卡 -->
-      <view class="card hero-meta-card">
-        <view class="header-row">
-          <view class="header-title-wrap">
-            <text class="page-title">{{ isEditMode ? '编辑经营日报' : '每日经营数据录入' }}</text>
+      <view
+        v-if="authStore.isReadOnlyAdmin"
+        class="warn-banner"
+      >
+        <text class="warn-text">系统超级管理员仅限查看界面，禁止新增或改动任何业务数据。</text>
+      </view>
+      <view
+        v-else-if="isEditMode && !isEditingOwnRecord"
+        class="warn-banner"
+      >
+        <text class="warn-text">仅可修改本人录入的日报数据。</text>
+      </view>
+
+      <!-- 顶部单行：门店 + 日期 -->
+      <view class="top-meta-bar">
+        <picker
+          class="meta-picker-wrap store-col"
+          mode="selector"
+          :range="storeNames"
+          :value="selectedStoreIndex"
+          :disabled="isEditMode || storeNames.length === 0"
+          @change="handleStoreChange"
+        >
+          <view
+            class="meta-pill"
+            :class="{ disabled: isEditMode }"
+          >
+            <text class="meta-pill-label">门店</text>
+            <text class="meta-pill-val">
+              {{ currentStore ? currentStore.storeName : '加载中...' }}
+            </text>
             <text
-              v-if="editingStatus"
-              class="status-badge"
-              :style="{
-                color: editingStatusMeta.color,
-                backgroundColor: editingStatusMeta.bg,
-                borderColor: editingStatusMeta.border,
-              }"
+              v-if="!isEditMode"
+              class="meta-pill-arrow"
             >
-              {{ editingStatusMeta.label }} · v{{ editingVersion }}
+              ▾
             </text>
           </view>
-          <view
-            v-if="isEditMode"
-            class="new-chip"
-            @tap="handleResetNew"
-          >
-            <text class="new-chip-text">切换新建</text>
-          </view>
-        </view>
+        </picker>
 
-        <text class="page-sub">只需录入原始账目，合计与衍生经营指标由后端权威计算。</text>
-
-        <view class="meta-grid">
-          <view class="meta-field">
-            <text class="meta-label">所属门店</text>
-            <picker
-              mode="selector"
-              :range="storeNames"
-              :value="selectedStoreIndex"
-              :disabled="isEditMode || storeNames.length === 0"
-              @change="handleStoreChange"
-            >
-              <view
-                class="picker-box"
-                :class="{ disabled: isEditMode }"
-              >
-                <text class="picker-text">
-                  {{ currentStore ? `${currentStore.storeName}（${currentStore.seatCount}台）` : '正在加载门店...' }}
-                </text>
-                <text
-                  v-if="!isEditMode"
-                  class="picker-arrow"
-                >
-                  ▾
-                </text>
-              </view>
-            </picker>
-          </view>
-
-          <view class="meta-field">
-            <text class="meta-label">营业日期</text>
-            <picker
-              mode="date"
-              :value="businessDate"
-              :disabled="isEditMode"
-              @change="handleDateChange"
-            >
-              <view
-                class="picker-box"
-                :class="{ disabled: isEditMode }"
-              >
-                <text class="picker-text mono">{{ businessDate }}</text>
-                <text
-                  v-if="!isEditMode"
-                  class="picker-arrow"
-                >
-                  ▾
-                </text>
-              </view>
-            </picker>
+        <view class="meta-picker-wrap date-col">
+          <view class="meta-pill disabled">
+            <text class="meta-pill-label">{{ isEditMode ? '日期' : '今日' }}</text>
+            <text class="meta-pill-val mono">{{ businessDate }}</text>
           </view>
         </view>
       </view>
 
-      <!-- 状态限制提示 -->
+      <view
+        v-if="!isEditMode"
+        class="today-only-tip"
+      >
+        <text class="today-only-text">小程序仅支持填报当日数据，历史日期补填请在管理平台操作</text>
+      </view>
+
+      <!-- 编辑态条 -->
+      <view
+        v-if="isEditMode"
+        class="edit-state-bar"
+      >
+        <text
+          class="status-badge"
+          :style="{
+            color: editingStatusMeta.color,
+            backgroundColor: editingStatusMeta.bg,
+            borderColor: editingStatusMeta.border,
+          }"
+        >
+          {{ editingStatusMeta.label }}
+        </text>
+        <view
+          class="new-chip"
+          @tap="handleResetNew"
+        >
+          <text class="new-chip-text">切换新建</text>
+        </view>
+      </view>
+
+      <!-- 实时汇总预览卡 -->
+      <view class="summary-card">
+        <view class="summary-main">
+          <view>
+            <text class="summary-label">营业总收入（实时试算）</text>
+            <text class="summary-total mono">{{ formatPreviewMoney(previewTotals.totalRevenue) }}</text>
+          </view>
+          <view class="summary-hint-pill">
+            <text class="summary-hint-text">提交后自动核准</text>
+          </view>
+        </view>
+        <view class="summary-metrics">
+          <view class="summary-metric-item">
+            <text class="metric-label">网费合计</text>
+            <text class="metric-val mono">{{ formatPreviewMoney(previewTotals.netFeeTotal) }}</text>
+          </view>
+          <view class="metric-divider" />
+          <view class="summary-metric-item">
+            <text class="metric-label">商品合计</text>
+            <text class="metric-val mono">{{ formatPreviewMoney(previewTotals.goodsTotal) }}</text>
+          </view>
+          <view class="metric-divider" />
+          <view class="summary-metric-item">
+            <text class="metric-label">应存现金</text>
+            <text
+              class="metric-val mono"
+              :class="{ negative: previewTotals.cashShouldDeposit < 0 }"
+            >
+              {{ formatPreviewMoney(previewTotals.cashShouldDeposit) }}
+            </text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 提示条 -->
       <view
         v-if="!canEditCurrent"
         class="warn-banner"
       >
         <text class="warn-text">
-          当前日报处于「{{ editingStatusMeta.label }}」状态，通常不可直接修改；如需调整请先撤回或切换新建。
+          当前日报为「{{ editingStatusMeta.label }}」状态，请先撤回或切换新建。
         </text>
       </view>
 
-      <!-- 错误提示 -->
       <view
         v-if="errorText"
         class="error-banner"
@@ -374,104 +513,109 @@ function openLogin(): void {
         v-if="loading"
         class="loading-box"
       >
-        <text class="loading-text">正在加载日报原始数据...</text>
+        <text class="loading-text">正在加载日报数据...</text>
       </view>
 
-      <!-- 4 个分组录入卡片 -->
+      <!-- 紧凑双列分组录入卡片 -->
       <view
         v-for="group in RAW_INPUT_GROUPS"
         :key="group.id"
         class="card group-card"
       >
         <view class="group-head">
-          <view
-            class="group-bar"
-            :style="{ backgroundColor: group.accent }"
-          />
-          <view class="group-head-text">
+          <view class="group-title-left">
+            <view
+              class="group-dot"
+              :style="{ backgroundColor: group.accent }"
+            />
             <text class="group-title">{{ group.title }}</text>
-            <text class="group-sub">{{ group.subtitle }}</text>
           </view>
+          <text
+            v-if="getGroupSummary(group.id)"
+            class="group-subtotal mono"
+            :style="{ color: group.accent }"
+          >
+            {{ getGroupSummary(group.id) }}
+          </text>
         </view>
 
-        <view
-          v-for="field in group.fields"
-          :key="field.key"
-          class="field-row"
-          :class="{ highlighted: field.key === 'netFeeCash' && cashIsNegative }"
-        >
-          <view class="field-top">
-            <text class="field-label">
-              {{ field.label }}
-              <text
-                v-if="field.unit"
-                class="field-unit"
-              >
-                （{{ field.unit }}）
-              </text>
-            </text>
-            <text
-              v-if="field.key === 'netFeeCash' && cashIsNegative"
-              class="neg-pill"
-            >
-              负值将原样保存
-            </text>
-          </view>
-
+        <view class="fields-grid">
           <view
-            class="input-wrap"
+            v-for="field in group.fields"
+            :key="field.key"
+            class="grid-cell"
             :class="{ negative: field.key === 'netFeeCash' && cashIsNegative }"
           >
-            <input
-              v-model="form[field.key]"
-              class="field-input"
-              :class="{ negative: field.key === 'netFeeCash' && cashIsNegative }"
-              :type="getInputType(field.kind, field.allowNegative)"
-              :placeholder="field.placeholder"
-              :disabled="saving"
-            >
-            <text
-              v-if="field.unit"
-              class="input-suffix"
-            >
-              {{ field.unit }}
-            </text>
-          </view>
+            <view class="cell-label-row">
+              <text class="cell-label">{{ getShortLabel(field.label) }}</text>
+              <text
+                v-if="field.allowNegative"
+                class="neg-tag"
+                :class="{ active: cashIsNegative }"
+              >
+                可负
+              </text>
+              <text
+                v-else-if="field.kind === 'electricity'"
+                class="opt-tag"
+              >
+                选填
+              </text>
+            </view>
 
-          <text
-            v-if="field.hint"
-            class="field-hint"
-            :class="{ accent: field.key === 'netFeeCash' }"
-          >
-            {{ field.hint }}
-          </text>
+            <view
+              class="cell-input-box"
+              :class="{ negative: field.key === 'netFeeCash' && cashIsNegative }"
+            >
+              <input
+                v-model="form[field.key]"
+                class="cell-input mono"
+                :class="{ negative: field.key === 'netFeeCash' && cashIsNegative }"
+                :type="getInputType(field.kind, field.allowNegative)"
+                :placeholder="field.kind === 'int' ? '0' : field.kind === 'electricity' ? '未抄表' : '0.00'"
+                placeholder-class="cell-placeholder"
+                :disabled="saving"
+                @focus="handleFieldFocus(field.key)"
+                @blur="handleFieldBlur(field.key, field.kind)"
+              >
+              <text
+                v-if="field.unit"
+                class="cell-unit"
+              >
+                {{ field.unit }}
+              </text>
+            </view>
+          </view>
         </view>
       </view>
 
       <!-- 备注卡片 -->
       <view class="card group-card">
         <view class="group-head">
-          <view
-            class="group-bar"
-            style="background-color: #475569"
-          />
-          <view class="group-head-text">
-            <text class="group-title">备注说明（选填）</text>
-            <text class="group-sub">如有负数现金、冲正或交班异常建议在此说明</text>
+          <view class="group-title-left">
+            <view
+              class="group-dot"
+              style="background-color: #64748b"
+            />
+            <text class="group-title">备注说明</text>
           </view>
+          <text class="opt-tag">选填</text>
         </view>
         <textarea
           v-model="remark"
           class="remark-input"
-          placeholder="例如：本日有网费现金退款 -59.00，已核对交班单"
+          placeholder="如现金退款、冲正或交班异常可在此补充说明"
+          placeholder-class="cell-placeholder"
           :maxlength="500"
           :disabled="saving"
         />
       </view>
 
-      <!-- 底部双按钮操作栏 -->
-      <view class="bottom-bar-spacer" />
-      <view class="bottom-action-bar">
+      <!-- 固定底部操作栏 -->
+      <view
+        v-if="canSubmitForm"
+        class="bottom-action-bar"
+      >
         <button
           class="action-btn secondary"
           :loading="saving && savingMode === 'draft'"
@@ -486,49 +630,52 @@ function openLogin(): void {
           :disabled="saving || !currentStore"
           @tap="handleSave(true)"
         >
-          保存并提交审核
+          提交审核
         </button>
       </view>
     </template>
-
   </view>
 </template>
 
 <style scoped>
 .edit-page {
+  box-sizing: border-box;
   min-height: 100vh;
-  padding: 20rpx 22rpx calc(290rpx + env(safe-area-inset-bottom));
-  background-color: #f3f6fb;
+  padding: 16rpx 20rpx calc(156rpx + env(safe-area-inset-bottom));
+  background-color: #f1f5f9;
+}
+
+.mono {
+  font-variant-numeric: tabular-nums;
 }
 
 .guest-card {
   margin-top: 40rpx;
-  padding: 52rpx 34rpx;
+  padding: 48rpx 32rpx;
   text-align: center;
   background-color: #ffffff;
-  border: 1rpx solid #e2e8f0;
-  border-radius: 26rpx;
+  border-radius: 24rpx;
+  box-shadow: 0 6rpx 24rpx rgba(15, 23, 42, 0.05);
 }
 
 .guest-title {
   display: block;
-  font-size: 34rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: #0f172a;
 }
 
 .guest-desc {
   display: block;
-  margin: 14rpx 0 30rpx;
+  margin: 12rpx 0 28rpx;
   font-size: 24rpx;
-  line-height: 1.6;
   color: #64748b;
 }
 
 .primary-btn {
   width: 100%;
-  height: 84rpx;
-  line-height: 84rpx;
+  height: 80rpx;
+  line-height: 80rpx;
   font-size: 28rpx;
   font-weight: 600;
   color: #ffffff;
@@ -541,37 +688,79 @@ function openLogin(): void {
   border: none;
 }
 
-.card {
-  padding: 24rpx;
-  margin-bottom: 18rpx;
-  background-color: #ffffff;
-  border: 1rpx solid #e2e8f0;
-  border-radius: 22rpx;
-  box-shadow: 0 6rpx 20rpx rgba(15, 23, 42, 0.04);
+/* 顶部单行门店 + 日期选择 */
+.top-meta-bar {
+  display: flex;
+  gap: 12rpx;
+  margin-bottom: 14rpx;
 }
 
-.hero-meta-card {
-  border-top: 6rpx solid #1677ff;
+.meta-picker-wrap.store-col {
+  flex: 1.35;
+  min-width: 0;
 }
 
-.header-row {
+.meta-picker-wrap.date-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta-pill {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12rpx;
+  gap: 8rpx;
+  height: 68rpx;
+  padding: 0 18rpx;
+  background-color: #ffffff;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 16rpx;
+  box-shadow: 0 2rpx 8rpx rgba(15, 23, 42, 0.03);
 }
 
-.header-title-wrap {
+.meta-pill.disabled {
+  background-color: #f8fafc;
+  opacity: 0.82;
+}
+
+.meta-pill-label {
+  flex-shrink: 0;
+  font-size: 21rpx;
+  color: #64748b;
+}
+
+.meta-pill-val {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.meta-pill-arrow {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: #94a3b8;
+}
+
+.today-only-tip {
+  margin-bottom: 12rpx;
+  padding: 0 6rpx;
+}
+
+.today-only-text {
+  font-size: 20rpx;
+  color: #64748b;
+}
+
+.edit-state-bar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10rpx;
-}
-
-.page-title {
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #0f172a;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
 }
 
 .status-badge {
@@ -583,7 +772,7 @@ function openLogin(): void {
 }
 
 .new-chip {
-  padding: 8rpx 18rpx;
+  padding: 6rpx 16rpx;
   background-color: #eff6ff;
   border: 1rpx solid #bfdbfe;
   border-radius: 999rpx;
@@ -595,97 +784,121 @@ function openLogin(): void {
   color: #1d4ed8;
 }
 
-.page-sub {
+/* 实时汇总预览卡 */
+.summary-card {
+  padding: 22rpx 24rpx;
+  margin-bottom: 16rpx;
+  color: #ffffff;
+  background: linear-gradient(135deg, #1e3a8a 0%, #1677ff 100%);
+  border-radius: 22rpx;
+  box-shadow: 0 10rpx 24rpx rgba(22, 119, 255, 0.2);
+}
+
+.summary-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding-bottom: 16rpx;
+  border-bottom: 1rpx solid rgba(255, 255, 255, 0.16);
+}
+
+.summary-label {
   display: block;
-  margin: 10rpx 0 20rpx;
-  font-size: 23rpx;
-  color: #64748b;
-  line-height: 1.45;
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.8);
 }
 
-.meta-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 14rpx;
+.summary-total {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 42rpx;
+  font-weight: 700;
+  letter-spacing: 0.5rpx;
+  color: #ffffff;
 }
 
-.meta-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8rpx;
+.summary-hint-pill {
+  padding: 4rpx 14rpx;
+  background-color: rgba(255, 255, 255, 0.16);
+  border-radius: 999rpx;
 }
 
-.meta-label {
-  font-size: 23rpx;
-  font-weight: 600;
-  color: #334155;
+.summary-hint-text {
+  font-size: 19rpx;
+  color: rgba(255, 255, 255, 0.92);
 }
 
-.picker-box {
+.summary-metrics {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 78rpx;
-  padding: 0 20rpx;
-  background-color: #f8fafc;
-  border: 1rpx solid #cbd5e1;
+  padding-top: 14rpx;
+}
+
+.summary-metric-item {
+  flex: 1;
+  text-align: center;
+}
+
+.metric-divider {
+  width: 1rpx;
+  height: 36rpx;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.metric-label {
+  display: block;
+  font-size: 20rpx;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.metric-val {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.metric-val.negative {
+  color: #fecaca;
+}
+
+/* 提示条 */
+.warn-banner,
+.error-banner {
+  padding: 14rpx 18rpx;
+  margin-bottom: 14rpx;
   border-radius: 14rpx;
 }
 
-.picker-box.disabled {
-  background-color: #f1f5f9;
-  opacity: 0.85;
-}
-
-.picker-text {
-  font-size: 26rpx;
-  font-weight: 500;
-  color: #0f172a;
-}
-
-.picker-text.mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-.picker-arrow {
-  font-size: 24rpx;
-  color: #64748b;
-}
-
 .warn-banner {
-  padding: 16rpx 20rpx;
-  margin-bottom: 18rpx;
   background-color: #fffbeb;
   border: 1rpx solid #fde68a;
-  border-radius: 16rpx;
 }
 
 .warn-text {
-  font-size: 23rpx;
-  line-height: 1.5;
+  font-size: 22rpx;
   color: #b45309;
 }
 
 .error-banner {
-  padding: 16rpx 20rpx;
-  margin-bottom: 18rpx;
   background-color: #fef2f2;
   border: 1rpx solid #fecaca;
-  border-radius: 16rpx;
 }
 
 .error-text {
-  font-size: 23rpx;
-  line-height: 1.5;
+  font-size: 22rpx;
   color: #dc2626;
 }
 
 .loading-box {
-  padding: 28rpx;
-  margin-bottom: 18rpx;
+  padding: 24rpx;
+  margin-bottom: 14rpx;
   text-align: center;
   background-color: #ffffff;
-  border-radius: 20rpx;
+  border-radius: 18rpx;
 }
 
 .loading-text {
@@ -693,161 +906,168 @@ function openLogin(): void {
   color: #64748b;
 }
 
+/* 紧凑双列卡片 */
+.card {
+  padding: 20rpx 20rpx 18rpx;
+  margin-bottom: 14rpx;
+  background-color: #ffffff;
+  border: 1rpx solid #e2e8f0;
+  border-radius: 20rpx;
+  box-shadow: 0 4rpx 14rpx rgba(15, 23, 42, 0.03);
+}
+
 .group-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12rpx;
-  padding-bottom: 16rpx;
-  margin-bottom: 10rpx;
+  padding-bottom: 14rpx;
+  margin-bottom: 14rpx;
   border-bottom: 1rpx solid #f1f5f9;
 }
 
-.group-bar {
+.group-title-left {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.group-dot {
   width: 8rpx;
-  height: 40rpx;
+  height: 26rpx;
   border-radius: 999rpx;
 }
 
-.group-head-text {
-  flex: 1;
-  min-width: 0;
-}
-
 .group-title {
-  display: block;
-  font-size: 28rpx;
+  font-size: 26rpx;
   font-weight: 700;
   color: #0f172a;
 }
 
-.group-sub {
-  display: block;
-  margin-top: 2rpx;
-  font-size: 21rpx;
-  color: #64748b;
+.group-subtotal {
+  font-size: 22rpx;
+  font-weight: 600;
 }
 
-.field-row {
-  padding: 14rpx 0;
-  border-bottom: 1rpx solid #f8fafc;
+.fields-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  row-gap: 16rpx;
 }
 
-.field-row:last-child {
-  border-bottom: none;
-  padding-bottom: 4rpx;
+.grid-cell {
+  box-sizing: border-box;
+  width: calc(50% - 8rpx);
 }
 
-.field-row.highlighted {
-  padding: 14rpx 14rpx;
-  margin: 4rpx -14rpx;
-  background-color: #fef2f2;
-  border-radius: 14rpx;
-}
-
-.field-top {
+.cell-label-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10rpx;
-  margin-bottom: 8rpx;
+  gap: 6rpx;
+  margin-bottom: 6rpx;
 }
 
-.field-label {
-  font-size: 25rpx;
-  font-weight: 600;
-  color: #334155;
-}
-
-.field-unit {
+.cell-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 22rpx;
+  font-weight: 500;
+  color: #475569;
+}
+
+.neg-tag {
+  flex-shrink: 0;
+  padding: 1rpx 8rpx;
+  font-size: 18rpx;
+  color: #d97706;
+  background-color: #fef3c7;
+  border-radius: 6rpx;
+}
+
+.neg-tag.active {
+  color: #dc2626;
+  background-color: #fee2e2;
+}
+
+.opt-tag {
+  flex-shrink: 0;
+  padding: 1rpx 8rpx;
+  font-size: 18rpx;
+  color: #64748b;
+  background-color: #f1f5f9;
+  border-radius: 6rpx;
+}
+
+.cell-input-box {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 68rpx;
+  padding: 0 14rpx;
+  background-color: #f8fafc;
+  border: 1rpx solid #dbe3ee;
+  border-radius: 12rpx;
+}
+
+.cell-input-box.negative {
+  background-color: #fef2f2;
+  border-color: #f87171;
+}
+
+.cell-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.cell-input.negative {
+  color: #dc2626;
+}
+
+.cell-placeholder {
   font-weight: 400;
   color: #94a3b8;
 }
 
-.neg-pill {
-  padding: 2rpx 12rpx;
-  font-size: 19rpx;
-  font-weight: 600;
-  color: #dc2626;
-  background-color: #fee2e2;
-  border-radius: 999rpx;
-}
-
-.input-wrap {
-  display: flex;
-  align-items: center;
-  height: 76rpx;
-  padding: 0 20rpx;
-  background-color: #f8fafc;
-  border: 1rpx solid #cbd5e1;
-  border-radius: 12rpx;
-}
-
-.input-wrap.negative {
-  background-color: #ffffff;
-  border-color: #f87171;
-}
-
-.field-input {
-  flex: 1;
-  height: 100%;
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.field-input.negative {
-  color: #dc2626;
-}
-
-.input-suffix {
+.cell-unit {
   flex-shrink: 0;
-  margin-left: 12rpx;
-  font-size: 23rpx;
-  color: #64748b;
-}
-
-.field-hint {
-  display: block;
-  margin-top: 6rpx;
+  margin-left: 8rpx;
   font-size: 20rpx;
   color: #94a3b8;
 }
 
-.field-hint.accent {
-  color: #d97706;
-  font-weight: 500;
-}
-
 .remark-input {
+  box-sizing: border-box;
   width: 100%;
-  height: 150rpx;
-  padding: 16rpx 18rpx;
-  margin-top: 8rpx;
-  font-size: 25rpx;
+  height: 112rpx;
+  padding: 14rpx 16rpx;
+  font-size: 24rpx;
   line-height: 1.5;
   color: #0f172a;
   background-color: #f8fafc;
-  border: 1rpx solid #cbd5e1;
-  border-radius: 14rpx;
+  border: 1rpx solid #dbe3ee;
+  border-radius: 12rpx;
 }
 
-.bottom-bar-spacer {
-  height: 20rpx;
-}
-
+/* 真正贴底的操作栏（修复原 bottom: 144rpx 遮挡表单的 Bug） */
 .bottom-action-bar {
   position: fixed;
   right: 0;
-  bottom: calc(144rpx + env(safe-area-inset-bottom));
+  bottom: 0;
   left: 0;
-  z-index: 90;
+  z-index: 100;
   display: flex;
   gap: 16rpx;
-  padding: 16rpx 24rpx;
-  background-color: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
+  padding: 16rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
+  background-color: rgba(255, 255, 255, 0.98);
   border-top: 1rpx solid #e2e8f0;
+  box-shadow: 0 -6rpx 24rpx rgba(15, 23, 42, 0.06);
 }
 
 /* #ifdef H5 */
@@ -859,8 +1079,8 @@ function openLogin(): void {
 
 .action-btn {
   flex: 1;
-  height: 82rpx;
-  line-height: 82rpx;
+  height: 78rpx;
+  line-height: 78rpx;
   font-size: 27rpx;
   font-weight: 600;
   border-radius: 16rpx;
@@ -871,15 +1091,17 @@ function openLogin(): void {
 }
 
 .action-btn.secondary {
+  flex: 0.9;
   color: #1d4ed8;
   background-color: #eff6ff;
   border: 1rpx solid #bfdbfe;
 }
 
 .action-btn.primary {
+  flex: 1.3;
   color: #ffffff;
   background: linear-gradient(135deg, #1677ff 0%, #2563eb 100%);
   border: none;
-  box-shadow: 0 8rpx 20rpx rgba(22, 119, 255, 0.25);
+  box-shadow: 0 6rpx 16rpx rgba(22, 119, 255, 0.25);
 }
 </style>

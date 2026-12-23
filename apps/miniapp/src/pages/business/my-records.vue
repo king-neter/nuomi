@@ -291,7 +291,7 @@ function hasNegativeAlert(item: DailyRecordDto): boolean {
 
           <view class="record-foot">
             <text class="foot-meta">
-              {{ item.storeName || '-' }} · 版本 v{{ item.version }}
+              {{ item.storeName || '-' }}
             </text>
             <text class="foot-link">查看详情 ›</text>
           </view>

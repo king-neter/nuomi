@@ -1,10 +1,10 @@
 //! 审计日志查询路由（`GET /audit-logs`），按时间倒序多条件分页返回操作审计与接口调用记录。
 
+use audit::application::{AuditListResponse, AuditService};
+use audit::infrastructure::AuditListFilter;
 use axum::Json;
 use axum::extract::{Query, State};
-use nbs_audit::application::{AuditListResponse, AuditService};
-use nbs_audit::infrastructure::AuditListFilter;
-use nbs_common::AppError;
+use common::AppError;
 use serde::Deserialize;
 
 use crate::security::AuthUser;

@@ -12,7 +12,7 @@ import { WorkflowDefinitionsPage } from '../pages/WorkflowDefinitionsPage';
 import { WorkflowTasksPage } from '../pages/WorkflowTasksPage';
 
 /**
- * 动态菜单本地静态组件白名单（NBS V1.2 第 7.2 节）
+ * 动态菜单本地静态组件白名单（V1.2 第 7.2 节）
  * 严禁使用数据库字段直接拼接动态 import 路径。
  */
 export const ADMIN_COMPONENT_REGISTRY: Readonly<Record<string, ComponentType>> =

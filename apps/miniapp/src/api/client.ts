@@ -229,7 +229,7 @@ export function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Pr
 }
 
 /**
- * 获取当前用户的小程序动态菜单（NBS V1.2 第 7.3 / 10.2 节）。
+ * 获取当前用户的小程序动态菜单（V1.2 第 7.3 / 10.2 节）。
  */
 export function fetchMiniappMenus(options: Omit<ApiRequestOptions, 'method' | 'data'> = {}): Promise<MenuTreeResponse> {
   return apiRequest<MenuTreeResponse>('/me/menus?platform=MINIAPP', {

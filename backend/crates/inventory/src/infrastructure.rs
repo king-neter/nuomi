@@ -1,1 +1,1 @@
-//! infrastructure layer placeholder for nbs-inventory.
+//! infrastructure layer placeholder for inventory.

@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-menu.
+//! interfaces layer placeholder for menu.

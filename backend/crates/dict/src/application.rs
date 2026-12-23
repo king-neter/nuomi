@@ -1,10 +1,10 @@
-//! nbs-dict 应用服务层：负责字典类型与字典项的业务编排、唯一性约束、事务与审计日志。
+//! dict 应用服务层：负责字典类型与字典项的业务编排、唯一性约束、事务与审计日志。
 
+use app_core::entities::{dict_items, dict_types};
+use audit::application::AuditService;
+use audit::infrastructure::NewAuditLog;
 use chrono::{DateTime, Utc};
-use nbs_app_core::entities::{dict_items, dict_types};
-use nbs_audit::application::AuditService;
-use nbs_audit::infrastructure::NewAuditLog;
-use nbs_common::AppError;
+use common::AppError;
 use sea_orm::{DatabaseConnection, Set, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;

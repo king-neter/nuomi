@@ -1,12 +1,12 @@
-//! nbs-user Application Service（等价于 Java @Service：校验、事务、超管保护、审计）。
+//! user Application Service（等价于 Java @Service：校验、事务、超管保护、审计）。
 
+use app_core::entities::users;
+use app_core::password::hash_password;
+use audit::application::AuditService;
+use audit::infrastructure::NewAuditLog;
 use chrono::{DateTime, Utc};
-use nbs_app_core::entities::users;
-use nbs_app_core::password::hash_password;
-use nbs_audit::application::AuditService;
-use nbs_audit::infrastructure::NewAuditLog;
-use nbs_common::AppError;
-use nbs_rbac::domain::can_remove_super_admin_assignment;
+use common::AppError;
+use rbac::domain::can_remove_super_admin_assignment;
 use sea_orm::{DatabaseConnection, Set, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -68,7 +68,7 @@ fn normalize_opt(value: Option<&str>) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
-fn to_dto(user: users::Model, roles: Vec<nbs_app_core::entities::roles::Model>) -> UserItemDto {
+fn to_dto(user: users::Model, roles: Vec<app_core::entities::roles::Model>) -> UserItemDto {
     UserItemDto {
         id: user.id,
         username: user.username,

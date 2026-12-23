@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-purchase.
+//! interfaces layer placeholder for purchase.

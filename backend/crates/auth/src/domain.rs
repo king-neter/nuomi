@@ -112,17 +112,17 @@ impl std::error::Error for AuthDomainError {}
 
 impl AuthDomainError {
     /// 转换为统一 API 错误响应（禁止泄露内部细节）。
-    pub fn to_app_error(&self, request_id: Option<String>) -> nbs_common::AppError {
+    pub fn to_app_error(&self, request_id: Option<String>) -> common::AppError {
         match self {
             Self::InvalidUserStatus(_) | Self::InvalidLockoutPolicy => {
-                nbs_common::AppError::BadRequest {
+                common::AppError::BadRequest {
                     code: "AUTH_INVALID_PARAMETER".to_owned(),
                     message: self.to_string(),
                     request_id,
                 }
             }
             Self::UserDisabled | Self::UserLocked { .. } | Self::UserLockedIndefinitely => {
-                nbs_common::AppError::Forbidden { request_id }
+                common::AppError::Forbidden { request_id }
             }
         }
     }

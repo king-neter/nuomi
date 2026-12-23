@@ -1,19 +1,19 @@
 //! 认证与当前会话路由（`/auth/login`、`refresh`、`logout`、`me`、`me/permissions`）。
 //! 负责密码校验、失败锁定、JWT 双令牌轮换/撤销与登录审计日志。
 
+use app_core::entities::users;
+use audit::application::AuditService;
+use audit::infrastructure::NewAuditLog;
+use auth::domain::{LockoutPolicy, LoginFailureState, ensure_can_login, record_failed_login};
 use axum::Json;
 use axum::extract::State;
 use chrono::{DateTime, Utc};
+use common::{AppError, RequestId};
 use http::StatusCode;
-use nbs_app_core::entities::users;
-use nbs_audit::application::AuditService;
-use nbs_audit::infrastructure::NewAuditLog;
-use nbs_auth::domain::{LockoutPolicy, LoginFailureState, ensure_can_login, record_failed_login};
-use nbs_common::{AppError, RequestId};
-use nbs_user::application::{UserItemDto, UserService};
 use sea_orm::{ActiveModelTrait, ColumnTrait, EntityTrait, QueryFilter, Set};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use user::application::{UserItemDto, UserService};
 use uuid::Uuid;
 
 use crate::security::{
@@ -116,9 +116,9 @@ pub async fn login(
         .map_err(|err| err.to_app_error(rid.clone()))?;
 
         let next_status_str = match next.status {
-            nbs_auth::domain::UserStatus::Active => "ACTIVE",
-            nbs_auth::domain::UserStatus::Locked => "LOCKED",
-            nbs_auth::domain::UserStatus::Disabled => "DISABLED",
+            auth::domain::UserStatus::Active => "ACTIVE",
+            auth::domain::UserStatus::Locked => "LOCKED",
+            auth::domain::UserStatus::Disabled => "DISABLED",
         };
         let next_locked_at = next
             .locked_until_epoch_secs

@@ -1,1 +1,1 @@
-//! interfaces layer placeholder for nbs-user.
+//! interfaces layer placeholder for user.

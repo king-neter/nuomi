@@ -67,11 +67,14 @@ const QUEUE_OPTIONS = [
 
 export function ReviewsPage() {
   const { message, modal } = App.useApp();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const isSuperAdmin = (user?.roles ?? []).some((r) => r.roleCode === 'SUPER_ADMIN');
 
-  const canApprove = hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE);
-  const canReject = hasPermission(PERMISSIONS.BUSINESS_DAILY_REJECT);
-  const canCorrect = hasPermission(PERMISSIONS.BUSINESS_DAILY_CORRECT);
+  const canApprove = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE);
+  const canReject = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_REJECT);
+  const canCorrect = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_CORRECT);
+  const isSelfSubmitted = (record: DailyRecordDto) =>
+    Boolean(user?.id && record.submittedBy === user.id);
 
   const [activeTab, setActiveTab] = useState<'dailies' | 'corrections'>('dailies');
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
@@ -315,7 +318,7 @@ export function ReviewsPage() {
       key: 'businessDate',
       width: 120,
       fixed: 'left',
-      render: (date: string) => <Typography.Text strong className="nbs-tabular">{date}</Typography.Text>,
+      render: (date: string) => <Typography.Text strong className="tabular">{date}</Typography.Text>,
     },
     {
       title: '状态 / 来源',
@@ -419,7 +422,7 @@ export function ReviewsPage() {
             >
               详情
             </Button>
-            {pending && canApprove && (
+            {pending && canApprove && !isSelfSubmitted(record) && (
               <Button
                 type="link"
                 size="small"
@@ -430,7 +433,7 @@ export function ReviewsPage() {
                 通过
               </Button>
             )}
-            {pending && canReject && (
+            {pending && canReject && !isSelfSubmitted(record) && (
               <Button
                 type="link"
                 size="small"
@@ -503,6 +506,14 @@ export function ReviewsPage() {
         />
       )}
 
+      {isSuperAdmin && (
+        <Alert
+          type="info"
+          showIcon
+          title="系统超级管理员为只读查看模式：可浏览审核队列与更正申请，禁止执行通过或驳回操作。"
+        />
+      )}
+
       {error && (
         <Alert
           type="error"
@@ -532,7 +543,7 @@ export function ReviewsPage() {
                   dataSource={items}
                   loading={loading}
                   scroll={{ x: 1460 }}
-                  rowClassName={(record) => (getDailyAnomalies(record).length > 0 ? 'nbs-anomaly-row' : '')}
+                  rowClassName={(record) => (getDailyAnomalies(record).length > 0 ? 'anomaly-row' : '')}
                   locale={{
                     emptyText: (
                       <Empty
@@ -692,7 +703,7 @@ export function ReviewsPage() {
         size="large"
         styles={{ wrapper: { maxWidth: 820, width: '100%' } }}
         extra={
-          detailRecord && detailRecord.status === 'PENDING_REVIEW' ? (
+          detailRecord && detailRecord.status === 'PENDING_REVIEW' && !isSelfSubmitted(detailRecord) ? (
             <Space>
               {canReject && (
                 <Button

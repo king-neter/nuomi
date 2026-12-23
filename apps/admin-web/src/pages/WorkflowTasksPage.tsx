@@ -48,8 +48,9 @@ const INSTANCE_STATUS_META: Record<string, { label: string; color: string }> = {
 
 export function WorkflowTasksPage() {
   const { message } = App.useApp();
-  const { hasPermission } = useAuth();
-  const canHandle = hasPermission(PERMISSIONS.WORKFLOW_TASK_HANDLE);
+  const { user, hasPermission } = useAuth();
+  const isSuperAdmin = (user?.roles ?? []).some((r) => r.roleCode === 'SUPER_ADMIN');
+  const canHandle = !isSuperAdmin && hasPermission(PERMISSIONS.WORKFLOW_TASK_HANDLE);
 
   const [activeTab, setActiveTab] = useState<'pending' | 'done'>('pending');
   const [loading, setLoading] = useState(false);
@@ -227,7 +228,7 @@ export function WorkflowTasksPage() {
           )}
           {activeTab === 'pending' && !r.canHandle && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              不可自审
+              {isSuperAdmin ? '只读查看' : '不可自审'}
             </Typography.Text>
           )}
           <Button

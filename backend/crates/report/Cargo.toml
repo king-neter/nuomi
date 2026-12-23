@@ -1,9 +1,9 @@
 [package]
-name = "nbs-report"
+name = "report"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
-nbs-common.workspace = true
+common.workspace = true

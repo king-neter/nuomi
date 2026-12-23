@@ -1,20 +1,20 @@
-//! nbs-business Application Service（等价于 Java @Service：业务编排、事务、报表计算、审计）。
+//! business Application Service（等价于 Java @Service：业务编排、事务、报表计算、审计）。
 
+use app_core::entities::{business_daily, daily_report_reviews, report_adjustments};
+use audit::application::AuditService;
+use audit::infrastructure::NewAuditLog;
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-use nbs_app_core::entities::{business_daily, daily_report_reviews, report_adjustments};
-use nbs_audit::application::AuditService;
-use nbs_audit::infrastructure::NewAuditLog;
-use nbs_common::AppError;
-use nbs_workflow::application::{BIZ_TYPE_BUSINESS_DAILY, WorkflowService};
-use nbs_workflow::domain::{
-    DailyStatus, ReviewAction, TransitionRequest, apply_transition, ensure_can_edit,
-    ensure_can_request_adjustment,
-};
+use common::AppError;
 use rust_decimal::{Decimal, RoundingStrategy};
 use sea_orm::{DatabaseConnection, Set, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
+use workflow::application::{BIZ_TYPE_BUSINESS_DAILY, WorkflowService};
+use workflow::domain::{
+    DailyStatus, ReviewAction, TransitionRequest, apply_transition, ensure_can_edit,
+    ensure_can_request_adjustment,
+};
 
 use crate::calc::{DailyCalculated, DailyRawInput, calculate_daily};
 use crate::domain::{
@@ -287,7 +287,7 @@ fn normalize_opt(value: Option<&str>) -> Option<String> {
         .map(ToOwned::to_owned)
 }
 
-fn metrics_to_input(m: Option<nbs_app_core::entities::daily_metrics::Model>) -> DailyRawInput {
+fn metrics_to_input(m: Option<app_core::entities::daily_metrics::Model>) -> DailyRawInput {
     match m {
         Some(m) => DailyRawInput {
             net_fee_third_party: m.net_fee_third_party,

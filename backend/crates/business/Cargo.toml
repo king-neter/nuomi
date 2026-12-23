@@ -1,5 +1,5 @@
 [package]
-name = "nbs-business"
+name = "business"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,10 +7,10 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
-nbs-app-core.workspace = true
-nbs-audit.workspace = true
-nbs-common.workspace = true
-nbs-workflow.workspace = true
+app-core.workspace = true
+audit.workspace = true
+common.workspace = true
+workflow.workspace = true
 rust_decimal.workspace = true
 sea-orm.workspace = true
 serde.workspace = true

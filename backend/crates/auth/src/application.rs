@@ -1,1 +1,1 @@
-//! application layer placeholder for nbs-auth.
+//! application layer placeholder for auth.

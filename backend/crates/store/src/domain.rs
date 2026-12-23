@@ -1,1 +1,1 @@
-//! domain layer placeholder for nbs-store.
+//! domain layer placeholder for store.
