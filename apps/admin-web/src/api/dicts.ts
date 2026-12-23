@@ -82,50 +82,50 @@ export function fetchDictTypes(params: { keyword?: string; status?: string } = {
     query.set('status', params.status);
   }
   const suffix = query.toString() ? `?${query.toString()}` : '';
-  return apiRequest<DictTypeListResponse>(`/dicts/types${suffix}`);
+  return apiRequest<DictTypeListResponse>(`/dicts/types/list${suffix}`);
 }
 
 export function createDictType(payload: CreateDictTypeRequest): Promise<DictTypeItem> {
-  return apiRequest<DictTypeItem>('/dicts/types', {
+  return apiRequest<DictTypeItem>('/dicts/types/create', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function updateDictType(id: string, payload: UpdateDictTypeRequest): Promise<DictTypeItem> {
-  return apiRequest<DictTypeItem>(`/dicts/types/${encodeURIComponent(id)}`, {
-    method: 'PUT',
+  return apiRequest<DictTypeItem>(`/dicts/types/${encodeURIComponent(id)}/update`, {
+    method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function deleteDictType(id: string): Promise<void> {
-  return apiRequest<void>(`/dicts/types/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
+  return apiRequest<void>(`/dicts/types/${encodeURIComponent(id)}/delete`, {
+    method: 'POST',
   });
 }
 
 export function fetchDictItems(typeId: string): Promise<DictItemListResponse> {
-  return apiRequest<DictItemListResponse>(`/dicts/types/${encodeURIComponent(typeId)}/items`);
+  return apiRequest<DictItemListResponse>(`/dicts/types/${encodeURIComponent(typeId)}/items/list`);
 }
 
 export function createDictItem(typeId: string, payload: CreateDictItemRequest): Promise<DictItem> {
-  return apiRequest<DictItem>(`/dicts/types/${encodeURIComponent(typeId)}/items`, {
+  return apiRequest<DictItem>(`/dicts/types/${encodeURIComponent(typeId)}/items/create`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function updateDictItem(itemId: string, payload: UpdateDictItemRequest): Promise<DictItem> {
-  return apiRequest<DictItem>(`/dicts/items/${encodeURIComponent(itemId)}`, {
-    method: 'PUT',
+  return apiRequest<DictItem>(`/dicts/items/${encodeURIComponent(itemId)}/update`, {
+    method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function deleteDictItem(itemId: string): Promise<void> {
-  return apiRequest<void>(`/dicts/items/${encodeURIComponent(itemId)}`, {
-    method: 'DELETE',
+  return apiRequest<void>(`/dicts/items/${encodeURIComponent(itemId)}/delete`, {
+    method: 'POST',
   });
 }
 

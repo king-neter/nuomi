@@ -132,6 +132,35 @@ export function parseApiErrorBody(
   return fallback;
 }
 
+let cachedMiniappDeviceInfo: string | null | undefined;
+
+function buildMiniappDeviceInfoHeader(): string | null {
+  if (cachedMiniappDeviceInfo !== undefined) {
+    return cachedMiniappDeviceInfo;
+  }
+  try {
+    if (typeof uni !== 'undefined' && typeof uni.getSystemInfoSync === 'function') {
+      const sys = uni.getSystemInfoSync();
+      const info = {
+        brand: sys.brand ?? '',
+        model: sys.model ?? '',
+        system: sys.system ?? '',
+        platform: sys.platform ?? '',
+        uniPlatform: sys.uniPlatform ?? '',
+        sdkVersion: sys.SDKVersion ?? '',
+        appVersion: sys.appVersion ?? '',
+        screen: sys.screenWidth && sys.screenHeight ? `${sys.screenWidth}x${sys.screenHeight}` : '',
+      };
+      cachedMiniappDeviceInfo = encodeURIComponent(JSON.stringify(info));
+    } else {
+      cachedMiniappDeviceInfo = null;
+    }
+  } catch {
+    cachedMiniappDeviceInfo = null;
+  }
+  return cachedMiniappDeviceInfo;
+}
+
 /**
  * 基于 uni.request 的统一 /api/v1 请求封装。
  * 严禁在此处返回 mock 假数据冒充真实后端响应。
@@ -139,8 +168,16 @@ export function parseApiErrorBody(
 export function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    'X-Client-Type': 'MINIAPP',
     ...options.header,
   };
+
+  if (!getHeaderCaseInsensitive(headers, 'x-device-info')) {
+    const deviceInfo = buildMiniappDeviceInfoHeader();
+    if (deviceInfo) {
+      headers['X-Device-Info'] = deviceInfo;
+    }
+  }
 
   if (options.data !== undefined && !getHeaderCaseInsensitive(headers, 'content-type')) {
     headers['Content-Type'] = 'application/json';
@@ -151,7 +188,7 @@ export function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Pr
   }
 
   const url = buildApiUrl(path, options.baseUrl);
-  const method = options.method ?? 'GET';
+  const method = options.method ?? 'POST';
 
   return new Promise<T>((resolve, reject) => {
     uni.request({
@@ -197,7 +234,7 @@ export function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Pr
 export function fetchMiniappMenus(options: Omit<ApiRequestOptions, 'method' | 'data'> = {}): Promise<MenuTreeResponse> {
   return apiRequest<MenuTreeResponse>('/me/menus?platform=MINIAPP', {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }
 
@@ -234,7 +271,7 @@ export function logoutSession(options: Omit<ApiRequestOptions, 'method' | 'data'
 export function fetchCurrentUser(options: Omit<ApiRequestOptions, 'method' | 'data'> = {}): Promise<UserProfileDto> {
   return apiRequest<UserProfileDto>('/auth/me', {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }
 
@@ -246,7 +283,7 @@ export function fetchMyPermissions(
 ): Promise<UserPermissionsResponseDto> {
   return apiRequest<UserPermissionsResponseDto>('/auth/me/permissions', {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }
 
@@ -258,6 +295,6 @@ export function fetchDashboardSummary(
 ): Promise<DashboardSummaryResponseDto> {
   return apiRequest<DashboardSummaryResponseDto>('/dashboard/summary', {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }

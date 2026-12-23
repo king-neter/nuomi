@@ -139,14 +139,14 @@ describe('business api client', () => {
 
     expect(calls.length).toBe(11);
     expect(calls.every((c) => c.auth === 'Bearer jwt-test')).toBe(true);
-    expect(calls[0]).toMatchObject({ url: '/api/v1/stores', method: 'GET' });
+    expect(calls[0]).toMatchObject({ url: '/api/v1/stores', method: 'POST' });
     expect(calls[1]).toMatchObject({
-      url: '/api/v1/business/dailies?month=2026-02&status=PENDING_REVIEW&page=1&pageSize=31',
-      method: 'GET',
+      url: '/api/v1/business/dailies/list?month=2026-02&status=PENDING_REVIEW&page=1&pageSize=31',
+      method: 'POST',
     });
-    expect(calls[2]).toMatchObject({ url: '/api/v1/business/dailies/d-1', method: 'GET' });
-    expect(calls[3]).toMatchObject({ url: '/api/v1/business/dailies', method: 'POST' });
-    expect(calls[4]).toMatchObject({ url: '/api/v1/business/dailies/d-1', method: 'PUT' });
+    expect(calls[2]).toMatchObject({ url: '/api/v1/business/dailies/d-1/detail', method: 'POST' });
+    expect(calls[3]).toMatchObject({ url: '/api/v1/business/dailies/create', method: 'POST' });
+    expect(calls[4]).toMatchObject({ url: '/api/v1/business/dailies/d-1/update', method: 'POST' });
     expect(calls[5]).toMatchObject({ url: '/api/v1/business/dailies/d-1/submit', method: 'POST' });
     expect(calls[6]).toMatchObject({ url: '/api/v1/business/dailies/d-1/withdraw', method: 'POST' });
     expect(calls[7]).toMatchObject({ url: '/api/v1/business/dailies/d-1/approve', method: 'POST' });
@@ -155,7 +155,7 @@ describe('business api client', () => {
       method: 'POST',
       data: { version: 3, comment: '金额不一致' },
     });
-    expect(calls[9]).toMatchObject({ url: '/api/v1/reports/monthly?month=2026-02', method: 'GET' });
-    expect(calls[10]).toMatchObject({ url: '/api/v1/reports/overview?month=2026-02', method: 'GET' });
+    expect(calls[9]).toMatchObject({ url: '/api/v1/reports/monthly?month=2026-02', method: 'POST' });
+    expect(calls[10]).toMatchObject({ url: '/api/v1/reports/overview?month=2026-02', method: 'POST' });
   });
 });

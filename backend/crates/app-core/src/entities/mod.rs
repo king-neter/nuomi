@@ -17,3 +17,7 @@ pub mod roles;
 pub mod stores;
 pub mod user_roles;
 pub mod users;
+pub mod workflow_definitions;
+pub mod workflow_instances;
+pub mod workflow_nodes;
+pub mod workflow_tasks;

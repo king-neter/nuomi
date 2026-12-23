@@ -31,8 +31,12 @@ pub mod permissions {
     pub const BUSINESS_REPORT_MONTHLY: &str = "business:report:monthly";
     pub const BUSINESS_PURCHASE_CREATE: &str = "business:purchase:create";
     pub const BUSINESS_INVENTORY_MANAGE: &str = "business:inventory:manage";
+    pub const WORKFLOW_DEFINITION_LIST: &str = "workflow:definition:list";
+    pub const WORKFLOW_DEFINITION_MANAGE: &str = "workflow:definition:manage";
+    pub const WORKFLOW_TASK_LIST: &str = "workflow:task:list";
+    pub const WORKFLOW_TASK_HANDLE: &str = "workflow:task:handle";
 
-    pub const ALL: [&str; 28] = [
+    pub const ALL: [&str; 32] = [
         SYSTEM_USER_LIST,
         SYSTEM_USER_CREATE,
         SYSTEM_USER_UPDATE,
@@ -61,6 +65,10 @@ pub mod permissions {
         BUSINESS_REPORT_MONTHLY,
         BUSINESS_PURCHASE_CREATE,
         BUSINESS_INVENTORY_MANAGE,
+        WORKFLOW_DEFINITION_LIST,
+        WORKFLOW_DEFINITION_MANAGE,
+        WORKFLOW_TASK_LIST,
+        WORKFLOW_TASK_HANDLE,
     ];
 }
 
@@ -356,9 +364,9 @@ mod tests {
 
     #[test]
     fn all_permission_codes_are_unique_and_valid() {
-        assert_eq!(permissions::ALL.len(), 28);
+        assert_eq!(permissions::ALL.len(), 32);
         let unique: BTreeSet<&str> = permissions::ALL.iter().copied().collect();
-        assert_eq!(unique.len(), 28);
+        assert_eq!(unique.len(), 32);
 
         for code in permissions::ALL {
             assert_eq!(validate_permission_code(code), Ok(()), "code={code}");

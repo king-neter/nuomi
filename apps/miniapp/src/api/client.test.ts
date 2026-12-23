@@ -105,7 +105,7 @@ describe('apiRequest', () => {
     expect(request).toHaveBeenCalledWith(
       expect.objectContaining({
         url: 'https://api.example.com/api/v1/me/menus?platform=MINIAPP',
-        method: 'GET',
+        method: 'POST',
         header: expect.objectContaining({
           Accept: 'application/json',
           Authorization: 'Bearer token-abc',

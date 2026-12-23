@@ -152,6 +152,7 @@ pub async fn submit_daily(
         BusinessService::apply_workflow_action(
             db,
             auth_user.id,
+            &auth_user.role_codes,
             id,
             body.version,
             ReviewAction::Submit,
@@ -174,6 +175,7 @@ pub async fn withdraw_daily(
         BusinessService::apply_workflow_action(
             db,
             auth_user.id,
+            &auth_user.role_codes,
             id,
             body.version,
             ReviewAction::Withdraw,
@@ -196,6 +198,7 @@ pub async fn approve_daily(
         BusinessService::apply_workflow_action(
             db,
             auth_user.id,
+            &auth_user.role_codes,
             id,
             body.version,
             ReviewAction::Approve,
@@ -218,6 +221,7 @@ pub async fn reject_daily(
         BusinessService::apply_workflow_action(
             db,
             auth_user.id,
+            &auth_user.role_codes,
             id,
             body.version,
             ReviewAction::Reject,
@@ -240,6 +244,7 @@ pub async fn lock_daily(
         BusinessService::apply_workflow_action(
             db,
             auth_user.id,
+            &auth_user.role_codes,
             id,
             body.version,
             ReviewAction::Lock,
@@ -262,6 +267,7 @@ pub async fn unlock_daily(
         BusinessService::apply_workflow_action(
             db,
             auth_user.id,
+            &auth_user.role_codes,
             id,
             body.version,
             ReviewAction::Unlock,

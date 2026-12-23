@@ -35,6 +35,10 @@ export const PERMISSIONS = {
   BUSINESS_REPORT_MONTHLY: 'business:report:monthly',
   BUSINESS_PURCHASE_CREATE: 'business:purchase:create',
   BUSINESS_INVENTORY_MANAGE: 'business:inventory:manage',
+  WORKFLOW_DEFINITION_LIST: 'workflow:definition:list',
+  WORKFLOW_DEFINITION_MANAGE: 'workflow:definition:manage',
+  WORKFLOW_TASK_LIST: 'workflow:task:list',
+  WORKFLOW_TASK_HANDLE: 'workflow:task:handle',
 } as const;
 
 export type PermissionCode = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

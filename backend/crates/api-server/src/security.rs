@@ -120,6 +120,16 @@ pub fn decode_token(
 }
 
 #[derive(Debug, Clone)]
+pub struct AuditActor {
+    pub user_id: Uuid,
+    pub username: String,
+    pub role_codes: Vec<String>,
+}
+
+#[derive(Clone, Default)]
+pub struct AuditActorSlot(pub std::sync::Arc<std::sync::Mutex<Option<AuditActor>>>);
+
+#[derive(Debug, Clone)]
 pub struct AuthUser {
     pub id: Uuid,
     pub username: String,
@@ -312,6 +322,15 @@ impl FromRequestParts<AppState> for AuthUser {
             request_id: req_id.clone(),
         })?;
         let (user, _) = load_auth_user_from_db(db, state.redis(), user_id, req_id).await?;
+        if let Some(slot) = parts.extensions.get::<AuditActorSlot>()
+            && let Ok(mut guard) = slot.0.lock()
+        {
+            *guard = Some(AuditActor {
+                user_id: user.id,
+                username: user.username.clone(),
+                role_codes: user.role_codes.clone(),
+            });
+        }
         Ok(user)
     }
 }

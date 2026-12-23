@@ -99,6 +99,26 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
   return new ApiError(response.status, errorBody);
 }
 
+function buildAdminDeviceInfoHeader(): string | null {
+  if (typeof navigator === 'undefined') {
+    return null;
+  }
+  try {
+    const info = {
+      platform: navigator.platform || '',
+      language: navigator.language || '',
+      screen:
+        typeof window !== 'undefined' && window.screen
+          ? `${window.screen.width}x${window.screen.height}`
+          : '',
+      vendor: navigator.vendor || '',
+    };
+    return encodeURIComponent(JSON.stringify(info));
+  } catch {
+    return null;
+  }
+}
+
 async function executeRequest<T>(
   path: string,
   options: ApiRequestOptions,
@@ -111,6 +131,15 @@ async function executeRequest<T>(
 
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
+  }
+  if (!headers.has('X-Client-Type')) {
+    headers.set('X-Client-Type', 'ADMIN_WEB');
+  }
+  if (!headers.has('X-Device-Info')) {
+    const deviceInfo = buildAdminDeviceInfoHeader();
+    if (deviceInfo) {
+      headers.set('X-Device-Info', deviceInfo);
+    }
   }
   if (init.body && !headers.has('Content-Type') && !(init.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
@@ -125,6 +154,7 @@ async function executeRequest<T>(
 
   const response = await fetch(normalizedUrl, {
     ...init,
+    method: init.method ?? 'POST',
     headers,
     credentials: 'include',
   });

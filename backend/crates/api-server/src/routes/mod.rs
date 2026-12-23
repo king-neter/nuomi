@@ -1,8 +1,9 @@
 //! API v1 路由总注册表（挂载前缀 `/api/v1`）。
-//! 每个子模块只负责 HTTP 参数接收与权限校验，核心业务逻辑统一委托给对应业务 crate 的 `Service`。
+//! 规范约定：所有业务、管理与健康检查接口统一使用 `POST` 方法；
+//! 同一资源的不同操作通过路径动作后缀区分（如 `/list`、`/create`、`/detail`、`/update`、`/delete`）。
 
 use axum::Router;
-use axum::routing::{get, post, put};
+use axum::routing::post;
 
 use crate::state::AppState;
 
@@ -17,29 +18,29 @@ pub mod menus;
 pub mod reports;
 pub mod roles;
 pub mod users;
+pub mod workflows;
 
 pub fn v1_router() -> Router<AppState> {
     Router::new()
         // Health
-        .route("/health", get(health::health_check))
+        .route("/health", post(health::health_check))
         // Auth & current user
         .route("/auth/login", post(auth::login))
         .route("/auth/refresh", post(auth::refresh))
         .route("/auth/logout", post(auth::logout))
-        .route("/auth/me", get(auth::me))
-        .route("/auth/me/permissions", get(auth::me_permissions))
-        .route("/me/menus", get(me::get_my_menus))
+        .route("/auth/me", post(auth::me))
+        .route("/auth/me/permissions", post(auth::me_permissions))
+        .route("/me/menus", post(me::get_my_menus))
         // Stores & dashboard
-        .route("/stores", get(business::list_stores))
-        .route("/dashboard/summary", get(dashboard::get_dashboard_summary))
+        .route("/stores", post(business::list_stores))
+        .route("/dashboard/summary", post(dashboard::get_dashboard_summary))
         // Business dailies, lock/unlock & corrections
+        .route("/business/dailies/list", post(business::list_dailies))
+        .route("/business/dailies/create", post(business::create_daily))
+        .route("/business/dailies/{id}/detail", post(business::get_daily))
         .route(
-            "/business/dailies",
-            get(business::list_dailies).post(business::create_daily),
-        )
-        .route(
-            "/business/dailies/{id}",
-            get(business::get_daily).put(business::update_daily),
+            "/business/dailies/{id}/update",
+            post(business::update_daily),
         )
         .route(
             "/business/dailies/{id}/submit",
@@ -68,9 +69,9 @@ pub fn v1_router() -> Router<AppState> {
         )
         .route(
             "/business/dailies/{id}/reviews",
-            get(business::get_daily_reviews),
+            post(business::get_daily_reviews),
         )
-        .route("/business/corrections", get(business::list_corrections))
+        .route("/business/corrections", post(business::list_corrections))
         .route(
             "/business/corrections/{id}/approve",
             post(business::approve_correction),
@@ -80,61 +81,91 @@ pub fn v1_router() -> Router<AppState> {
             post(business::reject_correction),
         )
         // Reports
-        .route("/reports/monthly", get(reports::get_monthly_report))
-        .route("/reports/overview", get(reports::get_overview_report))
-        .route("/reports/trends", get(reports::get_trends_report))
+        .route("/reports/monthly", post(reports::get_monthly_report))
+        .route("/reports/overview", post(reports::get_overview_report))
+        .route("/reports/trends", post(reports::get_trends_report))
         // Users
-        .route("/users", get(users::list_users).post(users::create_user))
-        .route("/users/{id}", put(users::update_user))
-        .route("/users/{id}/status", put(users::update_user_status))
-        .route("/users/{id}/roles", put(users::assign_user_roles))
+        .route("/users/list", post(users::list_users))
+        .route("/users/create", post(users::create_user))
+        .route("/users/{id}/update", post(users::update_user))
+        .route("/users/{id}/status", post(users::update_user_status))
+        .route("/users/{id}/roles", post(users::assign_user_roles))
         // Roles, permissions, data scopes & role menus
-        .route("/roles", get(roles::list_roles).post(roles::create_role))
-        .route(
-            "/roles/{id}",
-            put(roles::update_role).delete(roles::delete_role),
-        )
+        .route("/roles/list", post(roles::list_roles))
+        .route("/roles/create", post(roles::create_role))
+        .route("/roles/{id}/update", post(roles::update_role))
+        .route("/roles/{id}/delete", post(roles::delete_role))
         .route("/roles/{id}/copy", post(roles::copy_role))
-        .route("/roles/{id}/users", get(roles::list_role_users))
+        .route("/roles/{id}/users", post(roles::list_role_users))
         .route(
-            "/roles/{id}/data-scopes",
-            get(roles::get_role_data_scopes).put(roles::set_role_data_scopes),
+            "/roles/{id}/data-scopes/get",
+            post(roles::get_role_data_scopes),
         )
         .route(
-            "/roles/{id}/menus",
-            get(roles::get_role_menus).put(roles::set_role_menus),
+            "/roles/{id}/data-scopes/set",
+            post(roles::set_role_data_scopes),
+        )
+        .route("/roles/{id}/menus/get", post(roles::get_role_menus))
+        .route("/roles/{id}/menus/set", post(roles::set_role_menus))
+        .route(
+            "/roles/{id}/permissions/get",
+            post(roles::get_role_permissions),
         )
         .route(
-            "/roles/{id}/permissions",
-            get(roles::get_role_permissions).put(roles::set_role_permissions),
+            "/roles/{id}/permissions/set",
+            post(roles::set_role_permissions),
         )
-        .route("/permissions", get(roles::list_permissions))
+        .route("/permissions", post(roles::list_permissions))
         // Menus (ADMIN & MINIAPP)
-        .route("/menus", get(menus::list_menus).post(menus::create_menu))
-        .route("/menus/sort", put(menus::sort_menus))
-        .route(
-            "/menus/{id}",
-            put(menus::update_menu).delete(menus::delete_menu),
-        )
-        .route("/menus/{id}/status", put(menus::update_menu_status))
+        .route("/menus/list", post(menus::list_menus))
+        .route("/menus/create", post(menus::create_menu))
+        .route("/menus/sort", post(menus::sort_menus))
+        .route("/menus/{id}/update", post(menus::update_menu))
+        .route("/menus/{id}/delete", post(menus::delete_menu))
+        .route("/menus/{id}/status", post(menus::update_menu_status))
         // Dictionaries
+        .route("/dicts/types/list", post(dicts::list_dict_types))
+        .route("/dicts/types/create", post(dicts::create_dict_type))
+        .route("/dicts/types/{id}/update", post(dicts::update_dict_type))
+        .route("/dicts/types/{id}/delete", post(dicts::delete_dict_type))
+        .route("/dicts/types/{id}/items/list", post(dicts::list_dict_items))
         .route(
-            "/dicts/types",
-            get(dicts::list_dict_types).post(dicts::create_dict_type),
+            "/dicts/types/{id}/items/create",
+            post(dicts::create_dict_item),
         )
         .route(
-            "/dicts/types/{id}",
-            put(dicts::update_dict_type).delete(dicts::delete_dict_type),
+            "/dicts/items/{item_id}/update",
+            post(dicts::update_dict_item),
         )
         .route(
-            "/dicts/types/{id}/items",
-            get(dicts::list_dict_items).post(dicts::create_dict_item),
+            "/dicts/items/{item_id}/delete",
+            post(dicts::delete_dict_item),
+        )
+        .route("/dicts/data/{dict_code}", post(dicts::get_dict_data))
+        // Workflows
+        .route(
+            "/workflows/definitions/list",
+            post(workflows::list_definitions),
         )
         .route(
-            "/dicts/items/{item_id}",
-            put(dicts::update_dict_item).delete(dicts::delete_dict_item),
+            "/workflows/definitions/create",
+            post(workflows::create_definition),
         )
-        .route("/dicts/data/{dict_code}", get(dicts::get_dict_data))
+        .route(
+            "/workflows/definitions/{id}/update",
+            post(workflows::update_definition),
+        )
+        .route(
+            "/workflows/tasks/pending",
+            post(workflows::list_pending_tasks),
+        )
+        .route("/workflows/tasks/done", post(workflows::list_done_tasks))
+        .route(
+            "/workflows/tasks/{id}/approve",
+            post(workflows::approve_task),
+        )
+        .route("/workflows/tasks/{id}/reject", post(workflows::reject_task))
+        .route("/workflows/instances", post(workflows::list_instances))
         // Audit logs
-        .route("/audit-logs", get(audits::list_audit_logs))
+        .route("/audit-logs", post(audits::list_audit_logs))
 }

@@ -236,7 +236,7 @@ function buildQuery(params: Record<string, string | number | undefined | null>):
 export function fetchStores(options: RequestOpts = {}): Promise<StoreListResponseDto> {
   return apiRequest<StoreListResponseDto>('/stores', {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }
 
@@ -251,16 +251,16 @@ export function fetchDailyList(
     page: params.page ?? 1,
     pageSize: params.pageSize ?? 31,
   });
-  return apiRequest<DailyListResponseDto>(`/business/dailies${query}`, {
+  return apiRequest<DailyListResponseDto>(`/business/dailies/list${query}`, {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }
 
 export function fetchDailyDetail(id: string, options: RequestOpts = {}): Promise<DailyRecordDto> {
-  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}`, {
+  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}/detail`, {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }
 
@@ -268,7 +268,7 @@ export function createDailyRecord(
   payload: CreateDailyRequestDto,
   options: RequestOpts = {},
 ): Promise<DailyRecordDto> {
-  return apiRequest<DailyRecordDto>('/business/dailies', {
+  return apiRequest<DailyRecordDto>('/business/dailies/create', {
     ...options,
     method: 'POST',
     data: payload as unknown as Record<string, unknown>,
@@ -280,9 +280,9 @@ export function updateDailyRecord(
   payload: UpdateDailyRequestDto,
   options: RequestOpts = {},
 ): Promise<DailyRecordDto> {
-  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}`, {
+  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}/update`, {
     ...options,
-    method: 'PUT',
+    method: 'POST',
     data: payload as unknown as Record<string, unknown>,
   });
 }
@@ -342,7 +342,7 @@ export function fetchMonthlyReport(
   const query = buildQuery({ month });
   return apiRequest<MonthlyReportDto>(`/reports/monthly${query}`, {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }
 
@@ -353,6 +353,6 @@ export function fetchBusinessOverview(
   const query = buildQuery({ month });
   return apiRequest<BusinessOverviewDto>(`/reports/overview${query}`, {
     ...options,
-    method: 'GET',
+    method: 'POST',
   });
 }

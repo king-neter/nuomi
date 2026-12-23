@@ -6,12 +6,20 @@ use api_server::build_router;
 use api_server::state::AppState;
 use nbs_app_core::{AppConfig, AppInfra, connect_database, connect_redis};
 use tokio::net::TcpListener;
-use tracing_subscriber::EnvFilter;
+use tracing_appender::non_blocking::WorkerGuard;
+use tracing_appender::rolling::{RollingFileAppender, Rotation};
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, fmt};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = AppConfig::from_env()?;
-    init_tracing(&config.log_filter);
+    let _log_guard = init_tracing(
+        &config.log_filter,
+        &config.log_format,
+        config.log_dir.as_deref(),
+    );
 
     let addr = config.bind_addr();
     tracing::info!(?config, addr = %addr, "starting NBS api-server");
@@ -48,20 +56,94 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind(&addr).await?;
     let app = build_router(state);
 
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
 
     tracing::info!("NBS api-server stopped cleanly");
     Ok(())
 }
 
-fn init_tracing(filter: &str) {
+fn init_tracing(filter: &str, log_format: &str, log_dir: Option<&str>) -> Option<WorkerGuard> {
     let env_filter = EnvFilter::try_new(filter).unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt()
-        .with_env_filter(env_filter)
-        .with_target(true)
-        .init();
+
+    let (file_writer, guard) = match log_dir {
+        Some(dir) => match std::fs::create_dir_all(dir).and_then(|()| {
+            RollingFileAppender::builder()
+                .rotation(Rotation::DAILY)
+                .filename_prefix("nbs-api.log")
+                .max_log_files(30)
+                .build(dir)
+                .map_err(std::io::Error::other)
+        }) {
+            Ok(appender) => {
+                let (non_blocking, guard) = tracing_appender::non_blocking(appender);
+                (Some(non_blocking), Some(guard))
+            }
+            Err(err) => {
+                eprintln!(
+                    "warning: failed to initialize rolling file log in '{dir}': {err}; falling back to stdout only"
+                );
+                (None, None)
+            }
+        },
+        None => (None, None),
+    };
+
+    let registry = tracing_subscriber::registry().with(env_filter);
+
+    match (log_format, file_writer) {
+        ("json", Some(writer)) => {
+            registry
+                .with(fmt::layer().json().with_target(true))
+                .with(
+                    fmt::layer()
+                        .json()
+                        .with_ansi(false)
+                        .with_target(true)
+                        .with_writer(writer),
+                )
+                .init();
+        }
+        ("json", None) => {
+            registry.with(fmt::layer().json().with_target(true)).init();
+        }
+        ("pretty", Some(writer)) => {
+            registry
+                .with(fmt::layer().pretty().with_target(true))
+                .with(
+                    fmt::layer()
+                        .with_ansi(false)
+                        .with_target(true)
+                        .with_writer(writer),
+                )
+                .init();
+        }
+        ("pretty", None) => {
+            registry
+                .with(fmt::layer().pretty().with_target(true))
+                .init();
+        }
+        (_, Some(writer)) => {
+            registry
+                .with(fmt::layer().with_target(true))
+                .with(
+                    fmt::layer()
+                        .with_ansi(false)
+                        .with_target(true)
+                        .with_writer(writer),
+                )
+                .init();
+        }
+        (_, None) => {
+            registry.with(fmt::layer().with_target(true)).init();
+        }
+    }
+
+    guard
 }
 
 async fn shutdown_signal() {

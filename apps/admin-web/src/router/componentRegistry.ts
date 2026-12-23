@@ -8,6 +8,8 @@ import { ReportsPage } from '../pages/ReportsPage';
 import { ReviewsPage } from '../pages/ReviewsPage';
 import { RolesPage } from '../pages/RolesPage';
 import { UsersPage } from '../pages/UsersPage';
+import { WorkflowDefinitionsPage } from '../pages/WorkflowDefinitionsPage';
+import { WorkflowTasksPage } from '../pages/WorkflowTasksPage';
 
 /**
  * 动态菜单本地静态组件白名单（NBS V1.2 第 7.2 节）
@@ -24,6 +26,8 @@ export const ADMIN_COMPONENT_REGISTRY: Readonly<Record<string, ComponentType>> =
     'admin.menus': MenusPage,
     'admin.dicts': DictsPage,
     'admin.audits': AuditsPage,
+    'admin.workflow.tasks': WorkflowTasksPage,
+    'admin.workflow.definitions': WorkflowDefinitionsPage,
   });
 
 export const REGISTERED_ADMIN_COMPONENT_KEYS = Object.freeze(

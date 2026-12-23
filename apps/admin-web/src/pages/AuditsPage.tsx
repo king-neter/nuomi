@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { EyeOutlined, ReloadOutlined } from '@ant-design/icons';
+import { EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -8,14 +8,16 @@ import {
   Descriptions,
   Drawer,
   Empty,
+  Input,
   Row,
+  Select,
   Space,
   Table,
   Tag,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { fetchAuditLogs } from '../api/audits';
+import { fetchAuditLogs, type FetchAuditLogsParams } from '../api/audits';
 import type { AuditLogDto } from '../api/types';
 import { formatDateTime, formatJson, getErrorMessage } from '../utils/format';
 
@@ -27,11 +29,32 @@ const JSON_PANEL_STYLE = {
   fontSize: 12,
   lineHeight: 1.55,
   overflow: 'auto',
-  maxHeight: 420,
+  maxHeight: 360,
   margin: 0,
   whiteSpace: 'pre-wrap' as const,
   wordBreak: 'break-word' as const,
 };
+
+const CLIENT_TYPE_META: Record<string, { label: string; color: string }> = {
+  ADMIN_WEB: { label: '管理后台', color: 'blue' },
+  MINIAPP: { label: '小程序', color: 'green' },
+  UNKNOWN: { label: '未知端', color: 'default' },
+};
+
+const METHOD_COLORS: Record<string, string> = {
+  GET: 'cyan',
+  POST: 'blue',
+  PUT: 'orange',
+  DELETE: 'red',
+};
+
+function renderStatusTag(status: number | null) {
+  if (status === null || status === undefined) {
+    return '-';
+  }
+  const color = status >= 500 ? 'red' : status >= 400 ? 'orange' : 'success';
+  return <Tag color={color}>{status}</Tag>;
+}
 
 export function AuditsPage() {
   const [items, setItems] = useState<AuditLogDto[]>([]);
@@ -42,21 +65,41 @@ export function AuditsPage() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AuditLogDto | null>(null);
 
-  const loadAudits = useCallback(async (nextPage: number, nextPageSize: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetchAuditLogs({ page: nextPage, pageSize: nextPageSize });
-      setItems(res.items);
-      setTotal(res.total);
-      setPage(res.page);
-      setPageSize(res.pageSize);
-    } catch (err) {
-      setError(getErrorMessage(err, '获取操作审计日志失败'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [clientType, setClientType] = useState<string | undefined>(undefined);
+  const [httpMethod, setHttpMethod] = useState<string | undefined>(undefined);
+  const [actorUsername, setActorUsername] = useState('');
+  const [keyword, setKeyword] = useState('');
+
+  const buildFilter = useCallback(
+    (nextPage: number, nextPageSize: number): FetchAuditLogsParams => ({
+      page: nextPage,
+      pageSize: nextPageSize,
+      clientType,
+      httpMethod,
+      actorUsername: actorUsername.trim() || undefined,
+      requestPath: keyword.trim() || undefined,
+    }),
+    [actorUsername, clientType, httpMethod, keyword],
+  );
+
+  const loadAudits = useCallback(
+    async (nextPage: number, nextPageSize: number) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetchAuditLogs(buildFilter(nextPage, nextPageSize));
+        setItems(res.items);
+        setTotal(res.total);
+        setPage(res.page);
+        setPageSize(res.pageSize);
+      } catch (err) {
+        setError(getErrorMessage(err, '获取操作审计日志失败'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [buildFilter],
+  );
 
   useEffect(() => {
     let active = true;
@@ -85,48 +128,114 @@ export function AuditsPage() {
     };
   }, []);
 
+  const handleReset = () => {
+    setClientType(undefined);
+    setHttpMethod(undefined);
+    setActorUsername('');
+    setKeyword('');
+    setLoading(true);
+    setError(null);
+    fetchAuditLogs({ page: 1, pageSize })
+      .then((res) => {
+        setItems(res.items);
+        setTotal(res.total);
+        setPage(res.page);
+        setPageSize(res.pageSize);
+      })
+      .catch((err: unknown) => {
+        setError(getErrorMessage(err, '获取操作审计日志失败'));
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
   const columns: ColumnsType<AuditLogDto> = [
     {
       title: '操作时间',
       dataIndex: 'createdAt',
       key: 'createdAt',
-      width: 180,
+      width: 170,
       render: (value: string) => formatDateTime(value),
     },
     {
-      title: '操作人',
-      dataIndex: 'actorUsername',
-      key: 'actorUsername',
-      width: 140,
-      render: (value: string | null) => value || '系统',
+      title: '来源端',
+      dataIndex: 'clientType',
+      key: 'clientType',
+      width: 96,
+      render: (value: string | null) => {
+        if (!value) {
+          return <Tag>变更快照</Tag>;
+        }
+        const meta = CLIENT_TYPE_META[value] ?? { label: value, color: 'default' };
+        return <Tag color={meta.color}>{meta.label}</Tag>;
+      },
     },
     {
-      title: '动作',
-      dataIndex: 'action',
-      key: 'action',
-      width: 200,
-      render: (value: string) => <Tag color="blue">{value}</Tag>,
-    },
-    {
-      title: '资源类型',
-      dataIndex: 'resourceType',
-      key: 'resourceType',
+      title: '操作人 / 角色',
+      key: 'actor',
       width: 150,
+      render: (_, r) => (
+        <Space orientation="vertical" size={0}>
+          <span>{r.actorUsername || '未登录/系统'}</span>
+          {r.actorRole && (
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              {r.actorRole}
+            </Typography.Text>
+          )}
+        </Space>
+      ),
     },
     {
-      title: '资源 ID',
-      dataIndex: 'resourceId',
-      key: 'resourceId',
-      width: 200,
-      ellipsis: true,
+      title: 'IP 地址',
+      dataIndex: 'ipAddress',
+      key: 'ipAddress',
+      width: 130,
       render: (value: string | null) =>
         value ? <Typography.Text code>{value}</Typography.Text> : '-',
+    },
+    {
+      title: '请求接口 / 动作',
+      key: 'endpoint',
+      width: 280,
+      ellipsis: true,
+      render: (_, r) =>
+        r.requestPath ? (
+          <Space size={4}>
+            {r.httpMethod && (
+              <Tag color={METHOD_COLORS[r.httpMethod] ?? 'default'}>{r.httpMethod}</Tag>
+            )}
+            <Typography.Text code ellipsis>
+              {r.requestPath}
+            </Typography.Text>
+          </Space>
+        ) : (
+          <Tag color="blue">{r.action}</Tag>
+        ),
+    },
+    {
+      title: '状态 / 耗时',
+      key: 'statusLatency',
+      width: 120,
+      render: (_, r) =>
+        r.responseStatus !== null ? (
+          <Space size={4}>
+            {renderStatusTag(r.responseStatus)}
+            {r.latencyMs !== null && (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {r.latencyMs}ms
+              </Typography.Text>
+            )}
+          </Space>
+        ) : (
+          '-'
+        ),
     },
     {
       title: '请求 ID',
       dataIndex: 'requestId',
       key: 'requestId',
-      width: 180,
+      width: 150,
       ellipsis: true,
       render: (value: string | null) =>
         value ? (
@@ -140,7 +249,7 @@ export function AuditsPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 110,
+      width: 96,
       fixed: 'right',
       render: (_, record) => (
         <Button
@@ -149,7 +258,7 @@ export function AuditsPage() {
           icon={<EyeOutlined />}
           onClick={() => setSelected(record)}
         >
-          查看详情
+          详情
         </Button>
       ),
     },
@@ -171,7 +280,7 @@ export function AuditsPage() {
             操作审计日志
           </Typography.Title>
           <Typography.Text type="secondary">
-            追溯系统关键变更记录及变更前后数据快照（beforeData / afterData）
+            全链路追溯小程序与管理平台接口调用（出入参已脱敏）、操作人、IP、设备信息及业务变更快照
           </Typography.Text>
         </div>
         <Button
@@ -198,12 +307,64 @@ export function AuditsPage() {
       )}
 
       <Card>
+        <Space wrap size={12} style={{ marginBottom: 16 }}>
+          <Select
+            allowClear
+            placeholder="来源端"
+            style={{ width: 130 }}
+            value={clientType}
+            onChange={(val) => setClientType(val)}
+            options={[
+              { label: '管理后台', value: 'ADMIN_WEB' },
+              { label: '小程序', value: 'MINIAPP' },
+              { label: '未知端', value: 'UNKNOWN' },
+            ]}
+          />
+          <Select
+            allowClear
+            placeholder="请求方法"
+            style={{ width: 120 }}
+            value={httpMethod}
+            onChange={(val) => setHttpMethod(val)}
+            options={[
+              { label: 'GET', value: 'GET' },
+              { label: 'POST', value: 'POST' },
+              { label: 'PUT', value: 'PUT' },
+              { label: 'DELETE', value: 'DELETE' },
+            ]}
+          />
+          <Input
+            allowClear
+            placeholder="操作人用户名"
+            style={{ width: 160 }}
+            value={actorUsername}
+            onChange={(e) => setActorUsername(e.target.value)}
+            onPressEnter={() => void loadAudits(1, pageSize)}
+          />
+          <Input
+            allowClear
+            placeholder="接口路径关键词"
+            style={{ width: 220 }}
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            onPressEnter={() => void loadAudits(1, pageSize)}
+          />
+          <Button
+            type="primary"
+            icon={<SearchOutlined />}
+            onClick={() => void loadAudits(1, pageSize)}
+          >
+            查询
+          </Button>
+          <Button onClick={handleReset}>重置</Button>
+        </Space>
+
         <Table<AuditLogDto>
           rowKey="id"
           columns={columns}
           dataSource={items}
           loading={loading}
-          scroll={{ x: 1160 }}
+          scroll={{ x: 1280 }}
           locale={{ emptyText: <Empty description="暂无审计日志记录" /> }}
           pagination={{
             current: page,
@@ -230,50 +391,150 @@ export function AuditsPage() {
             <Descriptions
               bordered
               size="small"
-              column={1}
+              column={2}
               items={[
-                { key: 'id', label: '日志 ID', children: <Typography.Text code>{selected.id}</Typography.Text> },
+                {
+                  key: 'id',
+                  label: '日志 ID',
+                  span: 2,
+                  children: <Typography.Text code>{selected.id}</Typography.Text>,
+                },
                 { key: 'time', label: '操作时间', children: formatDateTime(selected.createdAt) },
+                {
+                  key: 'clientType',
+                  label: '来源端',
+                  children: selected.clientType ? (
+                    <Tag color={CLIENT_TYPE_META[selected.clientType]?.color ?? 'default'}>
+                      {CLIENT_TYPE_META[selected.clientType]?.label ?? selected.clientType}
+                    </Tag>
+                  ) : (
+                    '业务变更快照'
+                  ),
+                },
                 {
                   key: 'actor',
                   label: '操作人',
-                  children: `${selected.actorUsername || '系统'}${selected.actorUserId ? ` (${selected.actorUserId})` : ''}`,
+                  children: `${selected.actorUsername || '未登录/系统'}${
+                    selected.actorUserId ? ` (${selected.actorUserId})` : ''
+                  }`,
                 },
-                { key: 'action', label: '动作', children: <Tag color="blue">{selected.action}</Tag> },
-                { key: 'resourceType', label: '资源类型', children: selected.resourceType },
+                { key: 'actorRole', label: '角色', children: selected.actorRole || '-' },
                 {
-                  key: 'resourceId',
-                  label: '资源 ID',
-                  children: selected.resourceId ? (
-                    <Typography.Text code copyable>{selected.resourceId}</Typography.Text>
+                  key: 'ip',
+                  label: 'IP 地址',
+                  children: selected.ipAddress ? (
+                    <Typography.Text code>{selected.ipAddress}</Typography.Text>
                   ) : (
                     '-'
+                  ),
+                },
+                {
+                  key: 'statusLatency',
+                  label: '状态 / 耗时',
+                  children:
+                    selected.responseStatus !== null ? (
+                      <Space size={6}>
+                        {renderStatusTag(selected.responseStatus)}
+                        <span>{selected.latencyMs ?? 0} ms</span>
+                      </Space>
+                    ) : (
+                      '-'
+                    ),
+                },
+                {
+                  key: 'endpoint',
+                  label: '请求接口',
+                  span: 2,
+                  children: selected.requestPath ? (
+                    <Space size={6} wrap>
+                      {selected.httpMethod && (
+                        <Tag color={METHOD_COLORS[selected.httpMethod] ?? 'default'}>
+                          {selected.httpMethod}
+                        </Tag>
+                      )}
+                      <Typography.Text code>
+                        {selected.requestPath}
+                        {selected.requestQuery ? `?${selected.requestQuery}` : ''}
+                      </Typography.Text>
+                    </Space>
+                  ) : (
+                    '-'
+                  ),
+                },
+                {
+                  key: 'action',
+                  label: '动作 / 资源',
+                  span: 2,
+                  children: (
+                    <Space size={6} wrap>
+                      <Tag color="blue">{selected.action}</Tag>
+                      <span>{selected.resourceType}</span>
+                      {selected.resourceId && (
+                        <Typography.Text code>{selected.resourceId}</Typography.Text>
+                      )}
+                    </Space>
                   ),
                 },
                 {
                   key: 'requestId',
                   label: '请求 ID',
+                  span: 2,
                   children: selected.requestId ? (
-                    <Typography.Text code copyable>{selected.requestId}</Typography.Text>
+                    <Typography.Text code copyable>
+                      {selected.requestId}
+                    </Typography.Text>
                   ) : (
                     '-'
+                  ),
+                },
+                {
+                  key: 'ua',
+                  label: 'User-Agent',
+                  span: 2,
+                  children: (
+                    <Typography.Text style={{ fontSize: 12, wordBreak: 'break-all' }}>
+                      {selected.userAgent || '-'}
+                    </Typography.Text>
                   ),
                 },
               ]}
             />
 
-            <Row gutter={[16, 16]}>
-              <Col xs={24} md={12}>
-                <Card size="small" title="变更前（beforeData）">
-                  <pre style={JSON_PANEL_STYLE}>{formatJson(selected.beforeData)}</pre>
-                </Card>
-              </Col>
-              <Col xs={24} md={12}>
-                <Card size="small" title="变更后（afterData）">
-                  <pre style={JSON_PANEL_STYLE}>{formatJson(selected.afterData)}</pre>
-                </Card>
-              </Col>
-            </Row>
+            {Boolean(selected.deviceInfo) && (
+              <Card size="small" title="设备信息（deviceInfo）">
+                <pre style={JSON_PANEL_STYLE}>{formatJson(selected.deviceInfo)}</pre>
+              </Card>
+            )}
+
+            {(selected.requestParams !== null || selected.responseBody !== null) && (
+              <Row gutter={[16, 16]}>
+                <Col xs={24} md={12}>
+                  <Card size="small" title="请求入参（已脱敏）">
+                    <pre style={JSON_PANEL_STYLE}>{formatJson(selected.requestParams)}</pre>
+                  </Card>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Card size="small" title="响应出参（已脱敏）">
+                    <pre style={JSON_PANEL_STYLE}>{formatJson(selected.responseBody)}</pre>
+                  </Card>
+                </Col>
+              </Row>
+            )}
+
+            {(selected.beforeData !== null || selected.afterData !== null) && (
+              <Row gutter={[16, 16]}>
+                <Col xs={24} md={12}>
+                  <Card size="small" title="变更前（beforeData）">
+                    <pre style={JSON_PANEL_STYLE}>{formatJson(selected.beforeData)}</pre>
+                  </Card>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Card size="small" title="变更后（afterData）">
+                    <pre style={JSON_PANEL_STYLE}>{formatJson(selected.afterData)}</pre>
+                  </Card>
+                </Col>
+              </Row>
+            )}
           </Space>
         )}
       </Drawer>

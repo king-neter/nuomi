@@ -240,23 +240,23 @@ export function fetchDailies(
   }
   query.set('page', String(params.page ?? 1));
   query.set('pageSize', String(params.pageSize ?? 31));
-  return apiRequest<PaginatedResponse<DailyRecordDto>>(`/business/dailies?${query.toString()}`);
+  return apiRequest<PaginatedResponse<DailyRecordDto>>(`/business/dailies/list?${query.toString()}`);
 }
 
 export function fetchDailyDetail(id: string): Promise<DailyRecordDto> {
-  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}`);
+  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}/detail`);
 }
 
 export function createDaily(payload: CreateDailyRequest): Promise<DailyRecordDto> {
-  return apiRequest<DailyRecordDto>('/business/dailies', {
+  return apiRequest<DailyRecordDto>('/business/dailies/create', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function updateDaily(id: string, payload: UpdateDailyRequest): Promise<DailyRecordDto> {
-  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}`, {
-    method: 'PUT',
+  return apiRequest<DailyRecordDto>(`/business/dailies/${encodeURIComponent(id)}/update`, {
+    method: 'POST',
     body: JSON.stringify(payload),
   });
 }

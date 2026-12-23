@@ -5,6 +5,7 @@ use nbs_app_core::entities::{business_daily, daily_report_reviews, report_adjust
 use nbs_audit::application::AuditService;
 use nbs_audit::infrastructure::NewAuditLog;
 use nbs_common::AppError;
+use nbs_workflow::application::{BIZ_TYPE_BUSINESS_DAILY, WorkflowService};
 use nbs_workflow::domain::{
     DailyStatus, ReviewAction, TransitionRequest, apply_transition, ensure_can_edit,
     ensure_can_request_adjustment,
@@ -685,9 +686,11 @@ impl BusinessService {
         Self::get_daily(db, id, rid).await
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn apply_workflow_action(
         db: &DatabaseConnection,
         actor_id: Uuid,
+        role_codes: &[String],
         id: Uuid,
         expected_version: i32,
         action: ReviewAction,
@@ -712,12 +715,49 @@ impl BusinessService {
         })
         .map_err(|e| e.to_app_error(rid.clone()))?;
 
-        let to_status = outcome.to_status.as_str();
+        let default_to_status = outcome.to_status.as_str();
         let action_str = action.as_str();
 
         let txn = db.begin().await.map_err(|_| AppError::Internal {
             request_id: rid.clone(),
         })?;
+
+        let wf_advance = match action {
+            ReviewAction::Approve => {
+                WorkflowService::advance_running_instance_in_txn(
+                    &txn,
+                    BIZ_TYPE_BUSINESS_DAILY,
+                    id,
+                    actor_id,
+                    role_codes,
+                    true,
+                    comment,
+                    rid.clone(),
+                )
+                .await?
+            }
+            ReviewAction::Reject => {
+                WorkflowService::advance_running_instance_in_txn(
+                    &txn,
+                    BIZ_TYPE_BUSINESS_DAILY,
+                    id,
+                    actor_id,
+                    role_codes,
+                    false,
+                    comment,
+                    rid.clone(),
+                )
+                .await?
+            }
+            _ => None,
+        };
+
+        let to_status = match &wf_advance {
+            Some(adv) if adv.instance_status == "RUNNING" => "PENDING_REVIEW",
+            Some(adv) if adv.instance_status == "APPROVED" => "APPROVED",
+            Some(adv) if adv.instance_status == "REJECTED" => "REJECTED",
+            _ => default_to_status,
+        };
 
         let affected = DailyRepository::update_status_with_version(
             &txn,
@@ -741,12 +781,41 @@ impl BusinessService {
             });
         }
 
+        if action == ReviewAction::Submit {
+            WorkflowService::start_instance_in_txn(
+                &txn,
+                BIZ_TYPE_BUSINESS_DAILY,
+                id,
+                Some(before.store_id),
+                actor_id,
+                rid.clone(),
+            )
+            .await?;
+        } else if action == ReviewAction::Withdraw {
+            WorkflowService::withdraw_instance_in_txn(
+                &txn,
+                BIZ_TYPE_BUSINESS_DAILY,
+                id,
+                comment,
+                rid.clone(),
+            )
+            .await?;
+        }
+
+        let review_comment = match &wf_advance {
+            Some(adv) if adv.instance_status == "RUNNING" => Some(match &adv.next_node_name {
+                Some(next) => format!("当前节点通过，已流转至：{next}"),
+                None => "当前会签节点已确认，等待其他审批人".to_owned(),
+            }),
+            _ => normalize_opt(comment),
+        };
+
         let review = daily_report_reviews::ActiveModel {
             id: Set(Uuid::new_v4()),
             daily_id: Set(id),
             action: Set(action_str.to_owned()),
             reviewer_id: Set(Some(actor_id)),
-            review_comment: Set(normalize_opt(comment)),
+            review_comment: Set(review_comment),
             from_status: Set(before.status.clone()),
             to_status: Set(to_status.to_owned()),
             created_at: Set(Utc::now()),

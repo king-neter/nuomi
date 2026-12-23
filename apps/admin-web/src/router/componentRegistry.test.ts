@@ -8,6 +8,8 @@ import { ReportsPage } from '../pages/ReportsPage';
 import { ReviewsPage } from '../pages/ReviewsPage';
 import { RolesPage } from '../pages/RolesPage';
 import { UsersPage } from '../pages/UsersPage';
+import { WorkflowDefinitionsPage } from '../pages/WorkflowDefinitionsPage';
+import { WorkflowTasksPage } from '../pages/WorkflowTasksPage';
 import { REGISTERED_ADMIN_COMPONENT_KEYS, resolveAdminComponent } from './componentRegistry';
 import { resolveMenuIcon } from './iconRegistry';
 import { flattenMenuRoutes } from './menuUtils';
@@ -23,6 +25,8 @@ describe('resolveAdminComponent', () => {
     expect(resolveAdminComponent('admin.menus')).toBe(MenusPage);
     expect(resolveAdminComponent('admin.dicts')).toBe(DictsPage);
     expect(resolveAdminComponent('admin.audits')).toBe(AuditsPage);
+    expect(resolveAdminComponent('admin.workflow.tasks')).toBe(WorkflowTasksPage);
+    expect(resolveAdminComponent('admin.workflow.definitions')).toBe(WorkflowDefinitionsPage);
     expect(REGISTERED_ADMIN_COMPONENT_KEYS).toEqual([
       'admin.dashboard',
       'admin.dailies',
@@ -33,6 +37,8 @@ describe('resolveAdminComponent', () => {
       'admin.menus',
       'admin.dicts',
       'admin.audits',
+      'admin.workflow.tasks',
+      'admin.workflow.definitions',
     ]);
   });
 

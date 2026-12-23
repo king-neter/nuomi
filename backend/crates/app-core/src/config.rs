@@ -26,6 +26,8 @@ pub struct AppConfig {
     pub jwt_refresh_ttl_seconds: u64,
     pub cors_allowed_origins: Vec<String>,
     pub log_filter: String,
+    pub log_format: String,
+    pub log_dir: Option<String>,
     pub bootstrap_admin_user: Option<String>,
     pub bootstrap_admin_password: Option<String>,
     pub bootstrap_admin_real_name: String,
@@ -54,6 +56,8 @@ impl fmt::Debug for AppConfig {
             .field("jwt_refresh_ttl_seconds", &self.jwt_refresh_ttl_seconds)
             .field("cors_allowed_origins", &self.cors_allowed_origins)
             .field("log_filter", &self.log_filter)
+            .field("log_format", &self.log_format)
+            .field("log_dir", &self.log_dir)
             .field(
                 "bootstrap_admin_password",
                 &self.bootstrap_admin_password.as_ref().map(|_| "[REDACTED]"),
@@ -114,6 +118,20 @@ impl AppConfig {
         .map(ToOwned::to_owned)
         .collect();
 
+        let log_format = get_or("LOG_FORMAT", "text").to_ascii_lowercase();
+        if !matches!(log_format.as_str(), "text" | "pretty" | "json") {
+            return Err(ConfigError::Invalid {
+                name: "LOG_FORMAT",
+                reason: format!("仅支持 text / pretty / json，当前值: {log_format}"),
+            });
+        }
+
+        let log_dir_raw = get_or("LOG_DIR", "./logs");
+        let log_dir = match log_dir_raw.to_ascii_lowercase().as_str() {
+            "off" | "none" | "false" => None,
+            _ => Some(log_dir_raw),
+        };
+
         Ok(Self {
             app_env: get_or("APP_ENV", "development"),
             app_host: get_or("APP_HOST", "127.0.0.1"),
@@ -126,6 +144,8 @@ impl AppConfig {
             jwt_refresh_ttl_seconds,
             cors_allowed_origins,
             log_filter: get_or("RUST_LOG", "info,tower_http=info"),
+            log_format,
+            log_dir,
             bootstrap_admin_user: get_opt("NBS_BOOTSTRAP_ADMIN_USER"),
             bootstrap_admin_password: get_opt("NBS_BOOTSTRAP_ADMIN_PASSWORD"),
             bootstrap_admin_real_name: get_or("NBS_BOOTSTRAP_ADMIN_REAL_NAME", "系统管理员"),
@@ -148,6 +168,8 @@ mod tests {
         assert_eq!(cfg.app_host, "127.0.0.1");
         assert_eq!(cfg.app_port, 8080);
         assert_eq!(cfg.jwt_access_ttl_seconds, 900);
+        assert_eq!(cfg.log_format, "text");
+        assert_eq!(cfg.log_dir.as_deref(), Some("./logs"));
         assert_eq!(cfg.bind_addr(), "127.0.0.1:8080");
     }
 
@@ -192,6 +214,26 @@ mod tests {
             err,
             ConfigError::Invalid {
                 name: "APP_PORT",
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn parses_log_format_and_dir_options() {
+        let mut vars = HashMap::new();
+        vars.insert("LOG_FORMAT".to_owned(), "JSON".to_owned());
+        vars.insert("LOG_DIR".to_owned(), "off".to_owned());
+        let cfg = AppConfig::from_map(&vars).expect("valid log config");
+        assert_eq!(cfg.log_format, "json");
+        assert!(cfg.log_dir.is_none());
+
+        vars.insert("LOG_FORMAT".to_owned(), "xml".to_owned());
+        let err = AppConfig::from_map(&vars).expect_err("should reject invalid log format");
+        assert!(matches!(
+            err,
+            ConfigError::Invalid {
+                name: "LOG_FORMAT",
                 ..
             }
         ));

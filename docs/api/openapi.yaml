@@ -42,7 +42,7 @@ tags:
 
 paths:
   /health:
-    get:
+    post:
       tags: [Health]
       operationId: healthCheck
       summary: API v1 健康检查
@@ -179,7 +179,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
 
   /auth/me:
-    get:
+    post:
       tags: [Auth]
       operationId: getCurrentUser
       summary: 获取当前登录用户信息
@@ -202,7 +202,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
 
   /auth/me/permissions:
-    get:
+    post:
       tags: [Auth]
       operationId: getCurrentUserPermissions
       summary: 获取当前登录用户权限编码集合
@@ -225,7 +225,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
 
   /me/menus:
-    get:
+    post:
       tags: [Auth, Menus]
       operationId: getCurrentUserMenus
       summary: 获取当前用户在指定平台的动态菜单树
@@ -254,8 +254,8 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /users:
-    get:
+  /users/list:
+    post:
       tags: [Users]
       operationId: listUsers
       summary: 用户列表
@@ -303,6 +303,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /users/create:
     post:
       tags: [Users]
       operationId: createUser
@@ -333,11 +334,11 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
-  /users/{id}:
+  /users/{id}/detail:
     parameters:
       - $ref: "#/components/parameters/UuidPathId"
       - $ref: "#/components/parameters/RequestIdHeader"
-    get:
+    post:
       tags: [Users]
       operationId: getUser
       summary: 用户详情
@@ -355,7 +356,11 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-    put:
+  /users/{id}/update:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    post:
       tags: [Users]
       operationId: updateUser
       summary: 修改用户基础信息
@@ -383,7 +388,7 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   /users/{id}/status:
-    put:
+    post:
       tags: [Users]
       operationId: updateUserStatus
       summary: 启用/禁用用户
@@ -417,7 +422,7 @@ paths:
           $ref: "#/components/responses/Conflict"
 
   /users/{id}/roles:
-    put:
+    post:
       tags: [Users]
       operationId: assignUserRoles
       summary: 为用户分配角色
@@ -450,8 +455,8 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
-  /roles:
-    get:
+  /roles/list:
+    post:
       tags: [Roles]
       operationId: listRoles
       summary: 角色列表
@@ -487,6 +492,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /roles/create:
     post:
       tags: [Roles]
       operationId: createRole
@@ -516,11 +522,11 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
-  /roles/{id}:
+  /roles/{id}/detail:
     parameters:
       - $ref: "#/components/parameters/UuidPathId"
       - $ref: "#/components/parameters/RequestIdHeader"
-    get:
+    post:
       tags: [Roles]
       operationId: getRole
       summary: 角色详情
@@ -538,7 +544,11 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-    put:
+  /roles/{id}/update:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    post:
       tags: [Roles]
       operationId: updateRole
       summary: 修改角色
@@ -564,7 +574,11 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-    delete:
+  /roles/{id}/delete:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    post:
       tags: [Roles]
       operationId: deleteRole
       summary: 删除角色
@@ -582,11 +596,11 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
-  /roles/{id}/permissions:
+  /roles/{id}/permissions/get:
     parameters:
       - $ref: "#/components/parameters/UuidPathId"
       - $ref: "#/components/parameters/RequestIdHeader"
-    get:
+    post:
       tags: [Roles]
       operationId: getRolePermissions
       summary: 读取角色已分配权限编码
@@ -604,7 +618,11 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-    put:
+  /roles/{id}/permissions/set:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    post:
       tags: [Roles]
       operationId: setRolePermissions
       summary: 设置角色权限与数据范围
@@ -633,7 +651,7 @@ paths:
           $ref: "#/components/responses/NotFound"
 
   /permissions:
-    get:
+    post:
       tags: [Permissions]
       operationId: listPermissions
       summary: 查询系统全部权限定义
@@ -658,8 +676,8 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /menus:
-    get:
+  /menus/list:
+    post:
       tags: [Menus]
       operationId: listMenus
       summary: 查询指定平台菜单配置
@@ -681,6 +699,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /menus/create:
     post:
       tags: [Menus]
       operationId: createMenu
@@ -712,7 +731,7 @@ paths:
           $ref: "#/components/responses/Conflict"
 
   /menus/sort:
-    put:
+    post:
       tags: [Menus]
       operationId: sortMenus
       summary: 批量调整菜单排序
@@ -746,11 +765,11 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
-  /menus/{id}:
+  /menus/{id}/update:
     parameters:
       - $ref: "#/components/parameters/UuidPathId"
       - $ref: "#/components/parameters/RequestIdHeader"
-    put:
+    post:
       tags: [Menus]
       operationId: updateMenu
       summary: 修改菜单节点
@@ -776,7 +795,11 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-    delete:
+  /menus/{id}/delete:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    post:
       tags: [Menus]
       operationId: deleteMenu
       summary: 删除菜单节点
@@ -794,7 +817,7 @@ paths:
           $ref: "#/components/responses/Conflict"
 
   /menus/{id}/status:
-    put:
+    post:
       tags: [Menus]
       operationId: updateMenuStatus
       summary: 启停或切换菜单可见性
@@ -824,8 +847,8 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /business/dailies:
-    get:
+  /business/dailies/list:
+    post:
       tags: [BusinessDaily]
       operationId: listDailies
       summary: 日报列表
@@ -870,6 +893,7 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /business/dailies/create:
     post:
       tags: [BusinessDaily]
       operationId: createDailyDraft
@@ -901,11 +925,11 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
-  /business/dailies/{id}:
+  /business/dailies/{id}/detail:
     parameters:
       - $ref: "#/components/parameters/UuidPathId"
       - $ref: "#/components/parameters/RequestIdHeader"
-    get:
+    post:
       tags: [BusinessDaily]
       operationId: getDailyDetail
       summary: 日报详情
@@ -923,7 +947,11 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-    put:
+  /business/dailies/{id}/update:
+    parameters:
+      - $ref: "#/components/parameters/UuidPathId"
+      - $ref: "#/components/parameters/RequestIdHeader"
+    post:
       tags: [BusinessDaily]
       operationId: updateDaily
       summary: 修改草稿或已驳回日报
@@ -1120,7 +1148,7 @@ paths:
           $ref: "#/components/responses/Conflict"
 
   /business/dailies/{id}/reviews:
-    get:
+    post:
       tags: [BusinessDaily]
       operationId: listDailyReviews
       summary: 查询日报审核与流转历史
@@ -1150,7 +1178,7 @@ paths:
 
 
   /reports/overview:
-    get:
+    post:
       tags: [Reports]
       operationId: getOverviewReport
       summary: 经营总览
@@ -1174,7 +1202,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
 
   /reports/daily:
-    get:
+    post:
       tags: [Reports]
       operationId: getDailyReport
       summary: 日报汇总报表
@@ -1215,7 +1243,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
 
   /reports/monthly:
-    get:
+    post:
       tags: [Reports]
       operationId: getMonthlyReport
       summary: 月报汇总报表
@@ -1244,7 +1272,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
 
   /reports/trends:
-    get:
+    post:
       tags: [Reports]
       operationId: getTrendsReport
       summary: 经营趋势

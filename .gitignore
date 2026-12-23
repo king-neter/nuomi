@@ -22,7 +22,9 @@ backend/target/
 # Local uploaded files & runtime data
 storage/
 !storage/.gitkeep
+logs/
 *.log
+*.log.*
 npm-debug.log*
 pnpm-debug.log*
 
