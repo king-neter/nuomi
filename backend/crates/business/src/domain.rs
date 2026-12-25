@@ -1,5 +1,109 @@
 use std::fmt;
 
+use rust_decimal::Decimal;
+
+use crate::calc::DailyRawInput;
+
+/// 金额字段上限（对应数据库 `NUMERIC(14,2)`：整数部分最多 12 位）。
+fn money_abs_limit() -> Decimal {
+    Decimal::new(1_000_000_000_000, 0)
+}
+
+/// 时长/电量字段上限（对应数据库 `NUMERIC(12,2)`：整数部分最多 10 位）。
+fn precise_abs_limit() -> Decimal {
+    Decimal::new(10_000_000_000, 0)
+}
+
+/// 校验单个十进制字段：最多 2 位小数、绝对值不超上限、必要时非负。
+fn ensure_decimal_field(
+    label: &str,
+    value: Decimal,
+    allow_negative: bool,
+    abs_limit: Decimal,
+) -> Result<(), String> {
+    if value.scale() > 2 {
+        return Err(format!("「{label}」最多保留 2 位小数"));
+    }
+    if value.abs() >= abs_limit {
+        return Err(format!(
+            "「{label}」数值超出有效范围（绝对值须小于 {abs_limit}）"
+        ));
+    }
+    if !allow_negative && value.is_sign_negative() {
+        return Err(format!("「{label}」不能为负数"));
+    }
+    Ok(())
+}
+
+/// 校验单个整数字段：非负。
+fn ensure_int_field(label: &str, value: i32) -> Result<(), String> {
+    if value < 0 {
+        return Err(format!("「{label}」不能为负数"));
+    }
+    Ok(())
+}
+
+/// 校验营业日报 22 项原始录入数据（与前端 / 数据库 CHECK 约束保持同一套规则）。
+///
+/// 规则：
+/// - 仅「网费收入现金」允许负数/零/正数，其余 16 个金额字段必须非负；
+/// - 金额最多 2 位小数，绝对值须小于 10^12（`NUMERIC(14,2)`）；
+/// - 上机时长与用电量绝对值须小于 10^10（`NUMERIC(12,2)`）；
+/// - 上机人次、饮品杯数、新增会员必须为非负整数；
+/// - 用电量允许为空（未抄表）。
+pub fn validate_raw_input(input: &DailyRawInput) -> Result<(), BusinessDomainError> {
+    let money_fields: [(&str, Decimal, bool); 17] = [
+        ("网费收入三方", input.net_fee_third_party, false),
+        ("网费收入现金", input.net_fee_cash, true),
+        ("美团", input.meituan_amount, false),
+        ("抖音", input.douyin_amount, false),
+        ("泡面香肠纸巾", input.noodle_sausage_tissue, false),
+        ("零食小吃", input.snacks, false),
+        ("冰箱饮料", input.fridge_drinks, false),
+        ("自制商品", input.homemade_goods, false),
+        ("跑腿香烟槟榔", input.errand_cigarette_betelnut, false),
+        ("盖浇饭面条", input.rice_noodles, false),
+        ("清香茶水", input.tea_water, false),
+        ("中奖兑换停车卷", input.prize_parking_voucher, false),
+        ("抵用券/赠送", input.voucher_gift_amount, false),
+        ("第三方总额", input.third_party_total, false),
+        ("老板奖励", input.boss_reward, false),
+        ("充值赠送", input.recharge_gift, false),
+        ("网费消费", input.net_fee_consumption, false),
+    ];
+    for (label, value, allow_negative) in money_fields {
+        if let Err(reason) = ensure_decimal_field(label, value, allow_negative, money_abs_limit()) {
+            return Err(BusinessDomainError::InvalidDailyInput(reason));
+        }
+    }
+
+    if let Err(reason) = ensure_decimal_field(
+        "上机时长",
+        input.online_duration,
+        false,
+        precise_abs_limit(),
+    ) {
+        return Err(BusinessDomainError::InvalidDailyInput(reason));
+    }
+    if let Some(electricity) = input.electricity_usage
+        && let Err(reason) = ensure_decimal_field("用电量", electricity, false, precise_abs_limit())
+    {
+        return Err(BusinessDomainError::InvalidDailyInput(reason));
+    }
+
+    for (label, value) in [
+        ("上机人次", input.online_count),
+        ("饮品杯数", input.drink_cups),
+        ("新增会员", input.new_members),
+    ] {
+        if let Err(reason) = ensure_int_field(label, value) {
+            return Err(BusinessDomainError::InvalidDailyInput(reason));
+        }
+    }
+
+    Ok(())
+}
+
 /// 经营明细数据来源类型（对应 `daily_revenue_items.source_type`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DailySourceType {
@@ -132,6 +236,7 @@ pub enum BusinessDomainError {
     InvalidSourceType(String),
     EmptyStoreId,
     InvalidBusinessDate(String),
+    InvalidDailyInput(String),
 }
 
 impl fmt::Display for BusinessDomainError {
@@ -140,6 +245,7 @@ impl fmt::Display for BusinessDomainError {
             Self::InvalidSourceType(s) => write!(f, "非法数据来源类型: {s}"),
             Self::EmptyStoreId => write!(f, "门店 ID 不能为空"),
             Self::InvalidBusinessDate(d) => write!(f, "非法营业日期格式（应为 YYYY-MM-DD）: {d}"),
+            Self::InvalidDailyInput(reason) => write!(f, "日报录入数据校验失败：{reason}"),
         }
     }
 }
@@ -149,8 +255,12 @@ impl std::error::Error for BusinessDomainError {}
 impl BusinessDomainError {
     /// 转换为统一 API 错误响应。
     pub fn to_app_error(&self, request_id: Option<String>) -> common::AppError {
+        let code = match self {
+            Self::InvalidDailyInput(_) => "DAILY_INPUT_INVALID",
+            _ => "BUSINESS_INVALID_PARAMETER",
+        };
         common::AppError::BadRequest {
-            code: "BUSINESS_INVALID_PARAMETER".to_owned(),
+            code: code.to_owned(),
             message: self.to_string(),
             request_id,
         }
@@ -219,6 +329,7 @@ fn is_valid_iso_date(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::str::FromStr;
 
     #[test]
     fn source_type_round_trip() {
@@ -306,5 +417,101 @@ mod tests {
         assert!(StoreDailyKey::new("store-1", "2026-02-29").is_err());
         assert!(StoreDailyKey::new("store-1", "2026-13-01").is_err());
         assert!(StoreDailyKey::new("store-1", "2026/12/19").is_err());
+    }
+
+    fn raw_input_fixture() -> DailyRawInput {
+        let money = |s: &str| Decimal::from_str(s).expect("valid decimal");
+        DailyRawInput {
+            net_fee_third_party: money("100.00"),
+            net_fee_cash: money("-10.00"),
+            meituan_amount: money("50.00"),
+            douyin_amount: money("20.00"),
+            noodle_sausage_tissue: money("1.50"),
+            snacks: money("2.50"),
+            fridge_drinks: money("3.50"),
+            homemade_goods: money("4.50"),
+            errand_cigarette_betelnut: money("5.50"),
+            rice_noodles: money("6.50"),
+            tea_water: money("7.50"),
+            prize_parking_voucher: money("8.50"),
+            voucher_gift_amount: money("9.50"),
+            third_party_total: money("10.50"),
+            boss_reward: money("11.50"),
+            recharge_gift: money("12.50"),
+            net_fee_consumption: money("13.50"),
+            online_count: 55,
+            online_duration: money("20.5"),
+            drink_cups: 30,
+            new_members: 2,
+            electricity_usage: Some(money("180.25")),
+        }
+    }
+
+    #[test]
+    fn validate_raw_input_accepts_normal_input_with_negative_cash() {
+        assert!(validate_raw_input(&raw_input_fixture()).is_ok());
+    }
+
+    #[test]
+    fn validate_raw_input_rejects_negative_on_non_negative_fields() {
+        let mut input = raw_input_fixture();
+        input.meituan_amount = Decimal::from_str("-1.00").expect("valid decimal");
+        let err = validate_raw_input(&input).expect_err("should reject negative meituan");
+        assert_eq!(
+            err,
+            BusinessDomainError::InvalidDailyInput("「美团」不能为负数".to_owned())
+        );
+
+        let mut input = raw_input_fixture();
+        input.electricity_usage = Some(Decimal::from_str("-0.01").expect("valid decimal"));
+        assert!(matches!(
+            validate_raw_input(&input),
+            Err(BusinessDomainError::InvalidDailyInput(_))
+        ));
+    }
+
+    #[test]
+    fn validate_raw_input_rejects_extra_decimal_places() {
+        let mut input = raw_input_fixture();
+        input.snacks = Decimal::from_str("1.234").expect("valid decimal");
+        assert!(matches!(
+            validate_raw_input(&input),
+            Err(BusinessDomainError::InvalidDailyInput(_))
+        ));
+    }
+
+    #[test]
+    fn validate_raw_input_rejects_out_of_range_values() {
+        let mut input = raw_input_fixture();
+        input.boss_reward = Decimal::from_str("1000000000000.00").expect("valid decimal");
+        assert!(matches!(
+            validate_raw_input(&input),
+            Err(BusinessDomainError::InvalidDailyInput(_))
+        ));
+
+        let mut input = raw_input_fixture();
+        input.boss_reward = Decimal::from_str("999999999999.99").expect("valid decimal");
+        assert!(validate_raw_input(&input).is_ok());
+
+        let mut input = raw_input_fixture();
+        input.online_duration = Decimal::from_str("10000000000.00").expect("valid decimal");
+        assert!(matches!(
+            validate_raw_input(&input),
+            Err(BusinessDomainError::InvalidDailyInput(_))
+        ));
+    }
+
+    #[test]
+    fn validate_raw_input_rejects_negative_integers_and_accepts_missing_electricity() {
+        let mut input = raw_input_fixture();
+        input.online_count = -1;
+        assert!(matches!(
+            validate_raw_input(&input),
+            Err(BusinessDomainError::InvalidDailyInput(_))
+        ));
+
+        let mut input = raw_input_fixture();
+        input.electricity_usage = None;
+        assert!(validate_raw_input(&input).is_ok());
     }
 }

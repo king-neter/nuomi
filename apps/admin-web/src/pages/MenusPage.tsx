@@ -90,7 +90,6 @@ export function MenusPage() {
 
   const [platform, setPlatform] = useState<MenuPlatform>('ADMIN');
   const [items, setItems] = useState<MenuManageItem[]>([]);
-  const [menuVersion, setMenuVersion] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sortDraft, setSortDraft] = useState<Record<string, number>>({});
@@ -111,7 +110,6 @@ export function MenusPage() {
     try {
       const res = await fetchManageMenus(targetPlatform);
       setItems([...res.items].sort((a, b) => a.sortOrder - b.sortOrder));
-      setMenuVersion(res.menuVersion);
       setSortDraft({});
     } catch (err) {
       setError(getErrorMessage(err, '获取菜单列表失败'));
@@ -128,7 +126,6 @@ export function MenusPage() {
           return;
         }
         setItems([...res.items].sort((a, b) => a.sortOrder - b.sortOrder));
-        setMenuVersion(res.menuVersion);
         setSortDraft({});
       })
       .catch((err: unknown) => {
@@ -291,7 +288,7 @@ export function MenusPage() {
         sortOrder,
       }));
       const res = await sortMenus(payload);
-      message.success(`排序已保存（更新 ${res.updated} 项，版本 v${res.menuVersion}）`);
+      message.success(`排序已保存（更新 ${res.updated} 项）`);
       await loadMenus(platform);
       await syncSidebarIfAdmin();
     } catch (err) {
@@ -533,7 +530,7 @@ export function MenusPage() {
           {canDelete && (
             <Popconfirm
               title={`确认删除菜单「${record.menuName}」？`}
-              description="删除后将同步递增菜单版本号。"
+              description="删除后将同步更新菜单配置。"
               onConfirm={() => void handleDelete(record)}
             >
               <Button type="link" size="small" danger icon={<DeleteOutlined />}>
@@ -552,24 +549,11 @@ export function MenusPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Space size={8} align="center">
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              双端菜单管理
-            </Typography.Title>
-            <Tag color="processing">菜单版本 v{menuVersion}</Tag>
-          </Space>
-          <div>
-            <Typography.Text type="secondary">
-              管理 PC 管理后台与微信小程序动态菜单；管理后台变更后将自动刷新左侧导航
-            </Typography.Text>
-          </div>
-        </div>
         <Space>
           {canSort && dirtySortIds.length > 0 && (
             <Button

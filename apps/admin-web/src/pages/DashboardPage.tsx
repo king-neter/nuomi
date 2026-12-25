@@ -91,7 +91,8 @@ function isStoreActive(status: number | string): boolean {
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const isSuperAdmin = (user?.roles ?? []).some((r) => r.roleCode === 'SUPER_ADMIN');
   const canViewReports =
     hasPermission('business:report:daily') || hasPermission('business:report:monthly');
   const canReview =
@@ -132,7 +133,7 @@ export function DashboardPage() {
     try {
       const [summaryRes, healthRes] = await Promise.all([
         fetchDashboardSummary(),
-        fetchHealth().catch(() => null),
+        isSuperAdmin ? fetchHealth().catch(() => null) : Promise.resolve(null),
       ]);
       setSummary(summaryRes);
       setHealth(healthRes);
@@ -141,7 +142,7 @@ export function DashboardPage() {
     } finally {
       setSummaryLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin]);
 
   useEffect(() => {
     if (!canViewReports) {
@@ -175,7 +176,7 @@ export function DashboardPage() {
     let active = true;
     Promise.all([
       fetchDashboardSummary(),
-      fetchHealth().catch(() => null),
+      isSuperAdmin ? fetchHealth().catch(() => null) : Promise.resolve(null),
     ])
       .then(([summaryRes, healthRes]) => {
         if (!active) {
@@ -198,7 +199,7 @@ export function DashboardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isSuperAdmin]);
 
   const handleRefreshAll = () => {
     void loadOverview(month);
@@ -218,7 +219,7 @@ export function DashboardPage() {
             <Typography.Text strong className="tabular">
               {date}
             </Typography.Text>
-            {hasAnomaly && <WarningOutlined style={{ color: '#cf1322' }} />}
+            {hasAnomaly && <WarningOutlined style={{ color: 'var(--danger)' }} />}
           </Space>
         );
       },
@@ -281,10 +282,9 @@ export function DashboardPage() {
     },
     {
       title: '操作人',
-      dataIndex: 'actorUsername',
-      key: 'actorUsername',
+      key: 'actorDisplayName',
       width: 130,
-      render: (value: string | null) => value || '系统',
+      render: (_, r) => r.actorDisplayName || r.actorUsername || '系统',
     },
     {
       title: '动作',
@@ -317,28 +317,16 @@ export function DashboardPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: overview ? 'space-between' : 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Space size={8} wrap>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              经营总览
-            </Typography.Title>
-            {overview && (
-              <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-                {overview.storeName} · {overview.seatCount} 座
-              </Tag>
-            )}
-          </Space>
-          <div>
-            <Typography.Text type="secondary">
-              展示门店月度真实营收指标、每日趋势构成、待审核快捷入口与系统运行健康状态
-            </Typography.Text>
-          </div>
-        </div>
+        {overview && (
+          <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+            {overview.storeName} · {overview.seatCount} 座
+          </Tag>
+        )}
         <Space wrap>
           <MonthSelector value={month} onChange={setMonth} />
           <Button icon={<ReloadOutlined />} onClick={handleRefreshAll} loading={loading}>
@@ -412,7 +400,7 @@ export function DashboardPage() {
                   value={formatPlainDecimal(overview.netFeeTotal)}
                   prefix={<BarChartOutlined />}
                   suffix="元"
-                  styles={{ content: { fontVariantNumeric: 'tabular-nums', color: '#1677ff' } }}
+                  styles={{ content: { fontVariantNumeric: 'tabular-nums', color: 'var(--brand-600)' } }}
                 />
               </Card>
             </Col>
@@ -423,7 +411,7 @@ export function DashboardPage() {
                   value={formatPlainDecimal(overview.goodsTotal)}
                   prefix={<ShoppingOutlined />}
                   suffix="元"
-                  styles={{ content: { fontVariantNumeric: 'tabular-nums', color: '#08979c' } }}
+                  styles={{ content: { fontVariantNumeric: 'tabular-nums', color: 'var(--amber-700)' } }}
                 />
               </Card>
             </Col>
@@ -439,7 +427,7 @@ export function DashboardPage() {
                   styles={{
                     content: {
                       fontVariantNumeric: 'tabular-nums',
-                      color: isNegativeDecimal(overview.cashShouldDeposit) ? '#cf1322' : undefined,
+                      color: isNegativeDecimal(overview.cashShouldDeposit) ? 'var(--danger)' : undefined,
                     },
                   }}
                 />
@@ -611,71 +599,73 @@ export function DashboardPage() {
           </Row>
 
           <Row gutter={[16, 16]}>
-            <Col xs={24} lg={10}>
-              <Card
-                title={
-                  <Space size={8}>
-                    <DatabaseOutlined />
-                    <span>基础设施健康状态</span>
-                  </Space>
-                }
-                style={{ height: '100%' }}
-              >
-                <Descriptions
-                  column={1}
-                  bordered
-                  size="small"
-                  items={[
-                    {
-                      key: 'pg',
-                      label: 'PostgreSQL 数据库',
-                      children: renderHealthTag('DB', summary.databaseStatus),
-                    },
-                    {
-                      key: 'redis',
-                      label: 'Redis 缓存',
-                      children: renderHealthTag('Redis', summary.redisStatus),
-                    },
-                    {
-                      key: 'adminMenus',
-                      label: '管理后台菜单数',
-                      children: (
-                        <Space size={6}>
-                          <AppstoreOutlined />
-                          <span>{summary.adminMenuCount} 项</span>
-                        </Space>
-                      ),
-                    },
-                    {
-                      key: 'miniappMenus',
-                      label: '微信小程序菜单数',
-                      children: (
-                        <Space size={6}>
-                          <AppstoreOutlined />
-                          <span>{summary.miniappMenuCount} 项</span>
-                        </Space>
-                      ),
-                    },
-                    ...(health
-                      ? [
-                          {
-                            key: 'service',
-                            label: '后端服务',
-                            children: `${health.service} (${health.version})`,
-                          },
-                          {
-                            key: 'time',
-                            label: '服务端时间',
-                            children: formatDateTime(health.timestamp),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              </Card>
-            </Col>
+            {isSuperAdmin && (
+              <Col xs={24} lg={10}>
+                <Card
+                  title={
+                    <Space size={8}>
+                      <DatabaseOutlined />
+                      <span>基础设施健康状态</span>
+                    </Space>
+                  }
+                  style={{ height: '100%' }}
+                >
+                  <Descriptions
+                    column={1}
+                    bordered
+                    size="small"
+                    items={[
+                      {
+                        key: 'pg',
+                        label: 'PostgreSQL 数据库',
+                        children: renderHealthTag('DB', summary.databaseStatus),
+                      },
+                      {
+                        key: 'redis',
+                        label: 'Redis 缓存',
+                        children: renderHealthTag('Redis', summary.redisStatus),
+                      },
+                      {
+                        key: 'adminMenus',
+                        label: '管理后台菜单数',
+                        children: (
+                          <Space size={6}>
+                            <AppstoreOutlined />
+                            <span>{summary.adminMenuCount} 项</span>
+                          </Space>
+                        ),
+                      },
+                      {
+                        key: 'miniappMenus',
+                        label: '微信小程序菜单数',
+                        children: (
+                          <Space size={6}>
+                            <AppstoreOutlined />
+                            <span>{summary.miniappMenuCount} 项</span>
+                          </Space>
+                        ),
+                      },
+                      ...(health
+                        ? [
+                            {
+                              key: 'service',
+                              label: '后端服务',
+                              children: health.service,
+                            },
+                            {
+                              key: 'time',
+                              label: '服务端时间',
+                              children: formatDateTime(health.timestamp),
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                </Card>
+              </Col>
+            )}
 
-            <Col xs={24} lg={14}>
+            <Col xs={24} lg={isSuperAdmin ? 14 : 24}>
               <Card
                 title={
                   <Space size={8}>

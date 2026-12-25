@@ -19,7 +19,7 @@ use workflow::domain::{
 use crate::calc::{DailyCalculated, DailyRawInput, calculate_daily};
 use crate::domain::{
     DailyRecordStatus, HistoricalVerificationStatus, ReportInclusionInput,
-    is_eligible_for_formal_report,
+    is_eligible_for_formal_report, validate_raw_input,
 };
 use crate::infrastructure::{DailyRepository, StoreRepository};
 
@@ -533,6 +533,7 @@ impl BusinessService {
                 message: "营业日期格式须为 YYYY-MM-DD".to_owned(),
                 request_id: rid.clone(),
             })?;
+        validate_raw_input(&cmd.input).map_err(|e| e.to_app_error(rid.clone()))?;
 
         let source_type = match cmd
             .source_type
@@ -631,6 +632,7 @@ impl BusinessService {
             cmd.version.max(0) as u32,
         )
         .map_err(|e| e.to_app_error(rid.clone()))?;
+        validate_raw_input(&cmd.input).map_err(|e| e.to_app_error(rid.clone()))?;
 
         let txn = db.begin().await.map_err(|_| AppError::Internal {
             request_id: rid.clone(),
@@ -865,6 +867,7 @@ impl BusinessService {
                 request_id: rid,
             });
         }
+        validate_raw_input(input).map_err(|e| e.to_app_error(rid.clone()))?;
 
         let before = Self::get_daily(db, id, rid.clone()).await?;
         ensure_can_request_adjustment(parse_daily_status(&before.status))
@@ -1018,6 +1021,10 @@ impl BusinessService {
                 return Err(err);
             }
         };
+        if let Err(err) = validate_raw_input(&after_input) {
+            let _ = txn.rollback().await;
+            return Err(err.to_app_error(rid));
+        }
 
         let daily = match DailyRepository::find_by_id(&txn, adj.daily_id).await {
             Ok(Some(row)) => row,

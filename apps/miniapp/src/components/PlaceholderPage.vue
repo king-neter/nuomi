@@ -143,7 +143,7 @@ function handleGoHome(): void {
 .hero-card {
   padding: 36rpx 32rpx;
   margin-bottom: 20rpx;
-  background: linear-gradient(135deg, #0f4c81 0%, #1d4ed8 60%, #2563eb 100%);
+  background: linear-gradient(135deg, #1677ff 0%, #3b8eff 55%, #69b1ff 100%);
   border-radius: 24rpx;
   box-shadow: 0 12rpx 32rpx rgba(29, 78, 216, 0.2);
 }

@@ -40,6 +40,7 @@ import { DailyDetailContent } from '../components/DailyDetailContent';
 import { DailyStatusTag } from '../components/DailyStatusTag';
 import { MoneyText } from '../components/MoneyText';
 import { MonthSelector } from '../components/MonthSelector';
+import { useDictData } from '../hooks/useDictData';
 import { PERMISSIONS } from '../permissions/registry';
 import { useAuth } from '../stores/authContext';
 import {
@@ -68,6 +69,10 @@ const QUEUE_OPTIONS = [
 export function ReviewsPage() {
   const { message, modal } = App.useApp();
   const { user, hasPermission } = useAuth();
+  const { getDictLabel } = useDictData('daily_status');
+  const queueOptions = QUEUE_OPTIONS.map((opt) =>
+    opt.value ? { ...opt, label: getDictLabel(opt.value, opt.label) } : opt,
+  );
   const isSuperAdmin = (user?.roles ?? []).some((r) => r.roleCode === 'SUPER_ADMIN');
 
   const canApprove = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_APPROVE);
@@ -456,23 +461,15 @@ export function ReviewsPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            审核工作台
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            核对营业日报现金应存与异常负数提示，系统严格执行“禁止自审”规则
-          </Typography.Text>
-        </div>
         <Space wrap>
           <Segmented
             value={statusFilter}
-            options={QUEUE_OPTIONS}
+            options={queueOptions}
             onChange={(val) => {
               setStatusFilter(String(val));
               setPage(1);

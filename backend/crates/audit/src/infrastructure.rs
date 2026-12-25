@@ -196,10 +196,10 @@ impl AuditRepository {
         Ok(audit_logs::Entity::find().count(db).await? as i64)
     }
 
-    pub async fn load_usernames_map(
+    pub async fn load_actor_profiles_map(
         db: &DatabaseConnection,
         user_ids: Vec<Uuid>,
-    ) -> Result<HashMap<Uuid, String>, DbErr> {
+    ) -> Result<HashMap<Uuid, (String, Option<String>)>, DbErr> {
         if user_ids.is_empty() {
             return Ok(HashMap::new());
         }
@@ -207,6 +207,9 @@ impl AuditRepository {
             .filter(users::Column::Id.is_in(user_ids))
             .all(db)
             .await?;
-        Ok(rows.into_iter().map(|u| (u.id, u.username)).collect())
+        Ok(rows
+            .into_iter()
+            .map(|u| (u.id, (u.username, u.real_name)))
+            .collect())
     }
 }

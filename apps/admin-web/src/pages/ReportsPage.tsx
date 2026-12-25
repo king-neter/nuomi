@@ -108,7 +108,7 @@ export function ReportsPage() {
               <Typography.Text strong>{date}</Typography.Text>
               {anomalies.length > 0 && (
                 <Tooltip title={anomalies.map((a) => a.label).join('；')}>
-                  <WarningOutlined style={{ color: '#cf1322' }} />
+                  <WarningOutlined style={{ color: 'var(--danger)' }} />
                 </Tooltip>
               )}
             </Space>
@@ -444,28 +444,16 @@ export function ReportsPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: report ? 'space-between' : 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Space size={8} wrap>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              经营月报
-            </Typography.Title>
-            {report && (
-              <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-                {report.storeName} · {report.seatCount} 座
-              </Tag>
-            )}
-          </Space>
-          <div>
-            <Typography.Text type="secondary">
-              多级分组表头台账，底部高亮月度合计行，负数以红字醒目标注（单位：元 / 人次 / 小时）
-            </Typography.Text>
-          </div>
-        </div>
+        {report && (
+          <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+            {report.storeName} · {report.seatCount} 座
+          </Tag>
+        )}
         <Space wrap>
           <MonthSelector value={month} onChange={setMonth} />
           <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void loadReport(month)}>
@@ -555,7 +543,7 @@ export function ReportsPage() {
                     content: {
                       fontSize: 18,
                       fontVariantNumeric: 'tabular-nums',
-                      color: isNegativeDecimal(totals.cashShouldDeposit) ? '#cf1322' : undefined,
+                      color: isNegativeDecimal(totals.cashShouldDeposit) ? 'var(--danger)' : undefined,
                     },
                   }}
                 />

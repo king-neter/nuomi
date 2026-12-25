@@ -50,6 +50,7 @@ import { DailyInputFormFields } from '../components/DailyInputFormFields';
 import { DailyStatusTag } from '../components/DailyStatusTag';
 import { MoneyText } from '../components/MoneyText';
 import { MonthSelector } from '../components/MonthSelector';
+import { useDictData } from '../hooks/useDictData';
 import { PERMISSIONS } from '../permissions/registry';
 import { useAuth } from '../stores/authContext';
 import {
@@ -86,6 +87,14 @@ function getInputRecord(input: DailyRawInputDto): Record<DailyInputFieldKey, str
 export function DailiesPage() {
   const { message } = App.useApp();
   const { user, hasPermission } = useAuth();
+  const { items: dailyStatusItems } = useDictData('daily_status');
+  const statusFilterOptions =
+    dailyStatusItems.length > 0
+      ? [
+          { label: '全部状态', value: '' },
+          ...dailyStatusItems.map((item) => ({ label: item.itemLabel, value: item.itemValue })),
+        ]
+      : DAILY_STATUS_OPTIONS;
   const isSuperAdmin = (user?.roles ?? []).some((r) => r.roleCode === 'SUPER_ADMIN');
 
   const canCreate = !isSuperAdmin && hasPermission(PERMISSIONS.BUSINESS_DAILY_CREATE);
@@ -260,7 +269,7 @@ export function DailiesPage() {
           remark: values.remark?.trim() || undefined,
           input: inputPayload,
         });
-        message.success(`日报 ${saved.businessDate} 已更新（v${saved.version}），已按后端 Decimal 重算`);
+        message.success(`日报 ${saved.businessDate} 已更新，已按后端 Decimal 重算`);
       } else {
         saved = await createDaily({
           storeId: values.storeId,
@@ -390,7 +399,7 @@ export function DailiesPage() {
             </Typography.Text>
             {anomalies.length > 0 && (
               <Tooltip title={anomalies.map((a) => a.label).join('；')}>
-                <WarningOutlined style={{ color: '#cf1322' }} />
+                <WarningOutlined style={{ color: 'var(--danger)' }} />
               </Tooltip>
             )}
           </Space>
@@ -571,19 +580,11 @@ export function DailiesPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            营业日报管理
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            录入 22 项原始营业数据，系统由后端 Rust Decimal 统一计算正式财务指标（现金网费支持负数）
-          </Typography.Text>
-        </div>
         <Space wrap>
           <MonthSelector
             value={month}
@@ -594,7 +595,7 @@ export function DailiesPage() {
           />
           <Select
             value={statusFilter}
-            options={DAILY_STATUS_OPTIONS}
+            options={statusFilterOptions}
             style={{ width: 130 }}
             onChange={(next) => {
               setStatusFilter(next);
@@ -666,7 +667,7 @@ export function DailiesPage() {
       <Drawer
         title={
           editingRecord
-            ? `编辑营业日报 · ${editingRecord.businessDate}（v${editingRecord.version}）`
+            ? `编辑营业日报 · ${editingRecord.businessDate}`
             : '新增营业日报'
         }
         open={editorOpen}

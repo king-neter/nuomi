@@ -15,6 +15,7 @@ pub struct AuditLogDto {
     pub id: Uuid,
     pub actor_user_id: Option<Uuid>,
     pub actor_username: Option<String>,
+    pub actor_display_name: Option<String>,
     pub actor_role: Option<String>,
     pub action: String,
     pub resource_type: String,
@@ -108,25 +109,34 @@ impl AuditService {
         rows: Vec<app_core::entities::audit_logs::Model>,
         request_id: Option<String>,
     ) -> Result<Vec<AuditLogDto>, AppError> {
-        let actor_ids: Vec<Uuid> = rows
-            .iter()
-            .filter(|r| r.actor_username.is_none())
-            .filter_map(|r| r.actor_user_id)
-            .collect();
-        let usernames = AuditRepository::load_usernames_map(db, actor_ids)
+        let mut actor_ids: Vec<Uuid> = rows.iter().filter_map(|r| r.actor_user_id).collect();
+        actor_ids.sort_unstable();
+        actor_ids.dedup();
+        let profiles = AuditRepository::load_actor_profiles_map(db, actor_ids)
             .await
             .map_err(|_| AppError::Internal { request_id })?;
 
         Ok(rows
             .into_iter()
             .map(|r| {
+                let profile = r.actor_user_id.and_then(|id| profiles.get(&id));
                 let actor_username = r
                     .actor_username
-                    .or_else(|| r.actor_user_id.and_then(|id| usernames.get(&id).cloned()));
+                    .or_else(|| profile.map(|(username, _)| username.clone()));
+                let actor_display_name = profile
+                    .and_then(|(_, real_name)| {
+                        real_name
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(ToOwned::to_owned)
+                    })
+                    .or_else(|| actor_username.clone());
                 AuditLogDto {
                     id: r.id,
                     actor_user_id: r.actor_user_id,
                     actor_username,
+                    actor_display_name,
                     actor_role: r.actor_role,
                     action: r.action,
                     resource_type: r.resource_type,

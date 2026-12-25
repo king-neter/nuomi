@@ -46,6 +46,7 @@ export interface AuditLogDto {
   id: string;
   actorUserId: string | null;
   actorUsername: string | null;
+  actorDisplayName?: string | null;
   actorRole: string | null;
   action: string;
   resourceType: string;
@@ -76,8 +77,8 @@ export interface DashboardSummaryResponse {
   adminMenuCount: number;
   miniappMenuCount: number;
   recentAuditCount: number;
-  databaseStatus: string;
-  redisStatus: string;
+  databaseStatus?: string | null;
+  redisStatus?: string | null;
   stores: StoreSummaryItem[];
   recentAudits: AuditLogDto[];
 }

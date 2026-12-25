@@ -558,19 +558,11 @@ export function RolesPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            角色与权限
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            管理系统角色、查看数据范围策略，并按模块分组分配功能权限
-          </Typography.Text>
-        </div>
         <Space>
           <Button icon={<ReloadOutlined />} onClick={() => void loadRoles()} loading={loading}>
             刷新
@@ -861,7 +853,7 @@ export function RolesPage() {
 
             <Divider style={{ margin: '8px 0' }} />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              保存后权限版本将立即更新，后端接口按最新授权矩阵实时校验。
+              保存后权限将立即更新，后端接口按最新授权矩阵实时校验。
             </Typography.Text>
           </Space>
         )}

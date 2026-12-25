@@ -1,11 +1,13 @@
 import { Alert, Card, Descriptions, Empty, Space, Tag, Timeline, Typography } from 'antd';
 import type { DailyRecordDto } from '../api/business';
+import { useDictData } from '../hooks/useDictData';
 import {
   DAILY_INPUT_GROUPS,
   formatInteger,
   formatPercent,
   formatPlainDecimal,
   getDailyAnomalies,
+  getDailyStatusMeta,
   getReviewActionLabel,
   getSourceTypeLabel,
 } from '../utils/business';
@@ -27,8 +29,10 @@ const REVIEW_ACTION_COLOR: Record<string, string> = {
 };
 
 export function DailyDetailContent({ record }: DailyDetailContentProps) {
+  const { getDictLabel } = useDictData('daily_status');
   const anomalies = getDailyAnomalies(record);
   const { input, calculated } = record;
+  const getStatusLabel = (status: string) => getDictLabel(status, getDailyStatusMeta(status).label);
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -40,7 +44,7 @@ export function DailyDetailContent({ record }: DailyDetailContentProps) {
           description={
             <Space orientation="vertical" size={2}>
               {anomalies.map((item) => (
-                <Typography.Text key={item.field} style={{ color: '#cf1322' }}>
+                <Typography.Text key={item.field} style={{ color: 'var(--danger)' }}>
                   • {item.label}
                 </Typography.Text>
               ))}
@@ -59,7 +63,6 @@ export function DailyDetailContent({ record }: DailyDetailContentProps) {
             { key: 'status', label: '当前状态', children: <DailyStatusTag status={record.status} /> },
             { key: 'store', label: '门店', children: `${record.storeName}（${record.seatCount} 座）` },
             { key: 'source', label: '录入来源', children: getSourceTypeLabel(record.sourceType) },
-            { key: 'version', label: '数据版本', children: `v${record.version}` },
             { key: 'creator', label: '创建人', children: record.createdByName || record.createdBy },
             {
               key: 'submitted',
@@ -69,6 +72,7 @@ export function DailyDetailContent({ record }: DailyDetailContentProps) {
             {
               key: 'approver',
               label: '审核人 / 时间',
+              span: 2,
               children: record.approvedAt
                 ? `${record.approvedByName || record.approvedBy || '-'} / ${formatDateTime(record.approvedAt)}`
                 : '-',
@@ -168,8 +172,9 @@ export function DailyDetailContent({ record }: DailyDetailContentProps) {
                     </Typography.Text>
                   </Space>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    状态流转：{rev.fromStatus ? `${rev.fromStatus} → ` : ''}
-                    {rev.toStatus}
+                    状态流转：
+                    {rev.fromStatus ? `${getStatusLabel(rev.fromStatus)} → ` : ''}
+                    {getStatusLabel(rev.toStatus)}
                   </Typography.Text>
                   {rev.reviewComment && (
                     <Typography.Text style={{ fontSize: 13 }}>

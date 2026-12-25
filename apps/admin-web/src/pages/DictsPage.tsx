@@ -41,6 +41,7 @@ import {
   type DictTypeItem,
 } from '../api/dicts';
 import { PERMISSIONS } from '../permissions/registry';
+import { invalidateDictCache } from '../hooks/useDictData';
 import { useAuth } from '../stores/authContext';
 import { getErrorMessage } from '../utils/format';
 
@@ -221,6 +222,7 @@ export function DictsPage() {
           status: values.status,
           description: values.description?.trim() ?? '',
         });
+        invalidateDictCache(editingType.dictCode);
         message.success('字典类型已更新');
       } else {
         saved = await createDictType({
@@ -243,6 +245,7 @@ export function DictsPage() {
   const handleDeleteType = async (record: DictTypeItem) => {
     try {
       await deleteDictType(record.id);
+      invalidateDictCache(record.dictCode);
       message.success('字典类型已删除');
       const nextPreferred = selectedType?.id === record.id ? undefined : selectedType?.id;
       await loadTypes(keyword, nextPreferred);
@@ -312,6 +315,7 @@ export function DictsPage() {
         });
         message.success('字典项创建成功');
       }
+      invalidateDictCache(selectedType.dictCode);
       setItemModalOpen(false);
       await Promise.all([loadItems(selectedType.id), loadTypes(keyword, selectedType.id)]);
     } catch (err) {
@@ -327,6 +331,7 @@ export function DictsPage() {
     }
     try {
       await deleteDictItem(record.id);
+      invalidateDictCache(selectedType.dictCode);
       message.success('字典项已删除');
       await Promise.all([loadItems(selectedType.id), loadTypes(keyword, selectedType.id)]);
     } catch (err) {
@@ -497,19 +502,11 @@ export function DictsPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            字典管理
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            统一维护系统键值字典（例如 yes_no：是=1，否=0），提供公共查询接口 /api/v1/dicts/data/{'{dictCode}'}
-          </Typography.Text>
-        </div>
         <Space>
           <Button
             icon={<ReloadOutlined />}
@@ -570,7 +567,7 @@ export function DictsPage() {
                 onClick: () => setSelectedType(record),
                 style: {
                   cursor: 'pointer',
-                  background: selectedType?.id === record.id ? '#e6f4ff' : undefined,
+                  background: selectedType?.id === record.id ? 'var(--brand-soft)' : undefined,
                 },
               })}
             />

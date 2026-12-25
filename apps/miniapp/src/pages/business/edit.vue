@@ -789,7 +789,7 @@ function openLogin(): void {
   padding: 22rpx 24rpx;
   margin-bottom: 16rpx;
   color: #ffffff;
-  background: linear-gradient(135deg, #1e3a8a 0%, #1677ff 100%);
+  background: linear-gradient(135deg, #1677ff 0%, #3b8eff 55%, #69b1ff 100%);
   border-radius: 22rpx;
   box-shadow: 0 10rpx 24rpx rgba(22, 119, 255, 0.2);
 }

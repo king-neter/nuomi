@@ -14,11 +14,13 @@ import {
   Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { fetchAuditLogs, type FetchAuditLogsParams } from '../api/audits';
 import type { AuditLogDto } from '../api/types';
+import { formatAuditAction } from '../utils/audit';
 import { formatDateTime, formatJson, getErrorMessage } from '../utils/format';
 
 const JSON_PANEL_STYLE = {
@@ -200,11 +202,10 @@ export function AuditsPage() {
     },
     {
       title: '操作人',
-      dataIndex: 'actorUsername',
-      key: 'actorUsername',
+      key: 'actorDisplayName',
       width: 120,
       ellipsis: true,
-      render: (value: string | null) => value || '未登录/系统',
+      render: (_, r) => r.actorDisplayName || r.actorUsername || '未登录/系统',
     },
     {
       title: '角色',
@@ -242,12 +243,22 @@ export function AuditsPage() {
     },
     {
       title: '动作',
-      dataIndex: 'action',
       key: 'action',
-      width: 180,
+      width: 300,
       ellipsis: true,
-      render: (value: string | null) =>
-        value ? <Tag color="blue">{value}</Tag> : '-',
+      render: (_, r) => {
+        const desc = formatAuditAction(r);
+        if (desc === '-') {
+          return '-';
+        }
+        return (
+          <Tooltip title={desc}>
+            <Tag color="blue" style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'middle' }}>
+              {desc}
+            </Tag>
+          </Tooltip>
+        );
+      },
     },
     {
       title: '状态 / 耗时',
@@ -306,19 +317,11 @@ export function AuditsPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            操作审计日志
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            全链路追溯小程序与管理平台接口调用（出入参已脱敏）、操作人、IP、设备信息及业务变更快照
-          </Typography.Text>
-        </div>
         <Button
           icon={<ReloadOutlined />}
           onClick={() => void loadAudits(page, pageSize)}
@@ -400,7 +403,7 @@ export function AuditsPage() {
           columns={columns}
           dataSource={items}
           loading={loading}
-          scroll={{ x: 1620 }}
+          scroll={{ x: 1740 }}
           locale={{ emptyText: <Empty description="暂无审计日志记录" /> }}
           pagination={{
             current: page,
@@ -450,7 +453,7 @@ export function AuditsPage() {
                 {
                   key: 'actor',
                   label: '操作人',
-                  children: `${selected.actorUsername || '未登录/系统'}${
+                  children: `${selected.actorDisplayName || selected.actorUsername || '未登录/系统'}${
                     selected.actorUserId ? ` (${selected.actorUserId})` : ''
                   }`,
                 },
@@ -501,7 +504,10 @@ export function AuditsPage() {
                   key: 'action',
                   label: '动作',
                   span: 2,
-                  children: selected.action ? <Tag color="blue">{selected.action}</Tag> : '-',
+                  children: (() => {
+                    const desc = formatAuditAction(selected);
+                    return desc === '-' ? '-' : <Tag color="blue">{desc}</Tag>;
+                  })(),
                 },
                 {
                   key: 'resource',

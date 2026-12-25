@@ -6,17 +6,7 @@ import {
   ReloadOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import {
-  App,
-  Avatar,
-  Button,
-  Dropdown,
-  Layout,
-  Menu,
-  Space,
-  Tag,
-  Typography,
-} from 'antd';
+import { App, Avatar, Button, Dropdown, Layout, Menu } from 'antd';
 import type { MenuProps } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { resolveMenuIcon } from '../router/iconRegistry';
@@ -67,7 +57,7 @@ function buildAntMenuItems(items: MenuItemDto[]): AntMenuItem[] {
 
 export function AdminLayout() {
   const { message } = App.useApp();
-  const { user, menus, menuVersion, logout, refreshAuthz } = useAuth();
+  const { user, menus, logout, refreshAuthz } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const location = useLocation();
@@ -128,119 +118,92 @@ export function AdminLayout() {
   const primaryRole = user?.roles[0]?.roleName;
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <Layout className="admin-shell">
       <Sider
+        className="admin-sider"
         collapsible
         trigger={null}
         collapsed={collapsed}
-        width={220}
-        theme="dark"
-        style={{
-          boxShadow: '2px 0 8px rgba(0, 0, 0, 0.08)',
-        }}
+        width={232}
+        collapsedWidth={72}
       >
         <div
-          style={{
-            height: 60,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            color: '#ffffff',
-            fontWeight: 600,
-            fontSize: 15,
-            letterSpacing: 0.4,
-            borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-            cursor: 'pointer',
-          }}
+          className={`admin-brand${collapsed ? ' admin-brand--collapsed' : ''}`}
           onClick={() => navigate('/')}
         >
-          <div
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 6,
-              background: '#1677ff',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 11,
-              fontWeight: 700,
-            }}
-          >
-           
+          <div className="brand-mark" aria-hidden="true">
+            糯
           </div>
-          {!collapsed && <span>糯米电竞后台</span>}
+          {!collapsed && (
+            <div className="admin-brand-text">
+              <span className="admin-brand-name">糯米电竞</span>
+              <span className="admin-brand-sub">经营数据台</span>
+            </div>
+          )}
         </div>
         <Menu
+          className="admin-menu"
           theme="dark"
           mode="inline"
           selectedKeys={selectedKeys}
           defaultOpenKeys={defaultOpenKeys}
           items={menuItems}
           onClick={handleMenuClick}
-          style={{ borderInlineEnd: 0, paddingTop: 8 }}
         />
+        <div className="admin-sider-footer">
+          <span className="admin-sider-footer-dot" aria-hidden="true" />
+          {!collapsed && <span>门店经营数据管理系统</span>}
+        </div>
       </Sider>
 
-      <Layout>
-        <Header
-          style={{
-            background: '#ffffff',
-            padding: '0 24px 0 12px',
-            height: 60,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            borderBottom: '1px solid #f0f0f0',
-          }}
-        >
-          <Space size="middle">
+      <Layout className="admin-body">
+        <Header className="admin-header">
+          <div className="admin-header-left">
             <Button
+              className="icon-btn"
               type="text"
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
               onClick={() => setCollapsed((prev) => !prev)}
               aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
             />
-            <Typography.Text strong style={{ fontSize: 15 }}>
+            <span className="admin-page-title">
               {activeRoute?.menuName ?? '门店经营数据管理系统'}
-            </Typography.Text>
-          </Space>
+            </span>
+          </div>
 
-          <Space size="middle">
-            <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-              菜单 v{menuVersion}
-            </Tag>
+          <div className="admin-header-right">
             {primaryRole && (
-              <Tag color="geekblue" style={{ marginInlineEnd: 0 }}>
+              <span className="role-pill">
                 {primaryRole}
                 {user && user.roles.length > 1 ? ` +${user.roles.length - 1}` : ''}
-              </Tag>
+              </span>
             )}
             <Button
+              className="icon-btn"
               type="text"
               icon={<ReloadOutlined spin={refreshing} />}
               onClick={() => void handleRefreshAuthz()}
               title="刷新权限与动态菜单"
               aria-label="刷新权限与动态菜单"
             />
+            <span className="admin-header-divider" aria-hidden="true" />
             <Dropdown menu={{ items: userDropdownItems }} placement="bottomRight">
-              <Space style={{ cursor: 'pointer', padding: '0 4px' }} size={8}>
-                <Avatar size="small" icon={<UserOutlined />} style={{ background: '#1677ff' }} />
-                <Typography.Text>{user?.realName || user?.username || '已登录用户'}</Typography.Text>
-              </Space>
+              <span className="user-chip">
+                <Avatar
+                  className="user-avatar"
+                  size={26}
+                  icon={<UserOutlined />}
+                />
+                <span className="user-chip-name">
+                  {user?.realName || user?.username || '已登录用户'}
+                </span>
+              </span>
             </Dropdown>
-          </Space>
+          </div>
         </Header>
 
-        <Content
-          style={{
-            padding: 24,
-            background: '#f5f7fa',
-            minHeight: 'calc(100vh - 60px)',
-          }}
-        >
-          <div style={{ maxWidth: 1440, margin: '0 auto' }}>
+        <Content className="admin-content">
+          <div className="admin-content-inner">
             <Outlet />
           </div>
         </Content>

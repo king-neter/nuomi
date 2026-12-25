@@ -61,88 +61,92 @@ function handleBackHome(): void {
 
 <template>
   <view class="login-page">
-    <view class="brand-banner">
-      <view class="brand-logo brand-logo-img-wrap">
-        <image
-          class="brand-logo-img"
-          src="/static/logo.png"
-          mode="aspectFit"
-        />
-      </view>
-      <text class="brand-title">糯米电竞门店系统</text>
-      <text class="brand-subtitle">统一身份认证 · 真实后端 API 直连</text>
-    </view>
-
-    <view class="form-card">
-      <text class="form-title">账号登录</text>
-      <text class="form-desc">请使用管理员分配的内部账号登录，登录后将自动同步角色权限与动态菜单。</text>
-
-      <view
-        v-if="authStore.isAuthenticated"
-        class="already-box"
-      >
-        <text class="already-text">
-          当前已登录：{{ authStore.displayName }}（重新登录将切换账号）
-        </text>
-      </view>
-
-      <view class="field">
-        <text class="field-label">用户名</text>
-        <view class="input-wrap">
-          <input
-            v-model="username"
-            class="field-input"
-            type="text"
-            placeholder="请输入用户名"
-            confirm-type="next"
-            :disabled="authStore.loading"
-          >
+    <view class="login-inner">
+      <view class="brand-banner">
+        <view class="brand-logo-img-wrap">
+          <image
+            class="brand-logo-img"
+            src="/static/logo.png"
+            mode="aspectFit"
+          />
         </view>
       </view>
 
-      <view class="field">
-        <text class="field-label">密码</text>
-        <view class="input-wrap">
-          <input
-            v-model="password"
-            class="field-input"
-            :password="!showPassword"
-            placeholder="请输入密码"
-            confirm-type="done"
-            :disabled="authStore.loading"
-            @confirm="handleSubmit"
-          >
-          <text
-            class="toggle-pwd"
-            @tap="showPassword = !showPassword"
-          >
-            {{ showPassword ? '隐藏' : '显示' }}
+      <view class="form-card">
+        <view
+          v-if="authStore.isAuthenticated"
+          class="already-box"
+        >
+          <text class="already-text">
+            当前已登录：{{ authStore.displayName }}（重新登录将切换账号）
           </text>
         </view>
-      </view>
 
-      <view
-        v-if="errorMessage"
-        class="error-banner"
-      >
-        <text class="error-text">{{ errorMessage }}</text>
-      </view>
+        <view class="field">
+          <text class="field-label">用户名</text>
+          <view class="input-wrap">
+            <input
+              v-model="username"
+              class="field-input"
+              type="text"
+              placeholder="请输入用户名"
+              placeholder-style="color: #94a3b8; font-size: 30rpx;"
+              confirm-type="next"
+              :disabled="authStore.loading"
+            >
+          </view>
+        </view>
 
-      <button
-        class="submit-btn"
-        :class="{ disabled: !canSubmit }"
-        :loading="authStore.loading"
-        :disabled="!canSubmit"
-        @tap="handleSubmit"
-      >
-        {{ authStore.loading ? '正在验证身份...' : '立即登录' }}
-      </button>
+        <view class="field">
+          <text class="field-label">密码</text>
+          <view class="input-wrap">
+            <input
+              v-model="password"
+              class="field-input"
+              :password="!showPassword"
+              placeholder="请输入密码"
+              placeholder-style="color: #94a3b8; font-size: 30rpx;"
+              confirm-type="done"
+              :disabled="authStore.loading"
+              @confirm="handleSubmit"
+            >
+            <view
+              class="toggle-pwd"
+              :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+              @tap="showPassword = !showPassword"
+            >
+              <image
+                class="toggle-pwd-icon"
+                :src="showPassword ? '/static/eye.png' : '/static/eye-off.png'"
+                mode="aspectFit"
+              />
+            </view>
+          </view>
+        </view>
 
-      <view
-        class="back-link"
-        @tap="handleBackHome"
-      >
-        <text class="back-link-text">返回首页</text>
+        <view
+          v-if="errorMessage"
+          class="error-banner"
+        >
+          <text class="error-text">{{ errorMessage }}</text>
+        </view>
+
+        <button
+          class="submit-btn"
+          :class="{ disabled: !canSubmit }"
+          :loading="authStore.loading"
+          :disabled="!canSubmit"
+          @tap="handleSubmit"
+        >
+          {{ authStore.loading ? '登录中...' : '立即登录' }}
+        </button>
+
+        <view
+          class="back-link"
+          @tap="handleBackHome"
+        >
+          <text class="back-link-text">返回首页</text>
+        </view>
       </view>
     </view>
   </view>
@@ -150,40 +154,39 @@ function handleBackHome(): void {
 
 <style scoped>
 .login-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-height: 100vh;
-  padding: 40rpx 28rpx 60rpx;
-  background: linear-gradient(180deg, #0f4c81 0%, #1d4ed8 32%, #f3f6fb 32%, #f3f6fb 100%);
+  padding: 40rpx 36rpx calc(80rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(155deg, #1677ff 0%, #3b8eff 52%, #69b1ff 100%);
+}
+
+.login-inner {
+  width: 100%;
+  padding-bottom: 60rpx;
 }
 
 .brand-banner {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 36rpx 0 44rpx;
+  margin-bottom: 52rpx;
   text-align: center;
 }
 
-.brand-logo {
+.brand-logo-img-wrap {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 112rpx;
-  height: 112rpx;
-  margin-bottom: 20rpx;
-  background: rgba(255, 255, 255, 0.18);
-  border: 2rpx solid rgba(255, 255, 255, 0.4);
-  border-radius: 32rpx;
-  box-shadow: 0 12rpx 30rpx rgba(15, 23, 42, 0.22);
-}
-
-.brand-logo-img-wrap {
-  padding: 12rpx 18rpx;
-  width: 148rpx;
-  height: 124rpx;
+  width: 156rpx;
+  height: 132rpx;
+  padding: 14rpx 18rpx;
   background-color: #ffffff;
-  border: none;
-  border-radius: 28rpx;
-  box-shadow: 0 12rpx 28rpx rgba(11, 59, 102, 0.28);
+  border-radius: 30rpx;
+  box-shadow: 0 16rpx 36rpx rgba(11, 59, 102, 0.3);
 }
 
 .brand-logo-img {
@@ -191,106 +194,77 @@ function handleBackHome(): void {
   height: 100%;
 }
 
-.brand-logo-text {
-  font-size: 36rpx;
-  font-weight: 800;
-  letter-spacing: 2rpx;
-  color: #ffffff;
-}
-
-.brand-title {
-  font-size: 40rpx;
-  font-weight: 700;
-  color: #ffffff;
-  letter-spacing: 1rpx;
-}
-
-.brand-subtitle {
-  margin-top: 10rpx;
-  font-size: 24rpx;
-  color: rgba(239, 246, 255, 0.88);
-}
-
 .form-card {
-  padding: 38rpx 32rpx 32rpx;
+  padding: 48rpx 36rpx 36rpx;
   background-color: #ffffff;
-  border: 1rpx solid #e2e8f0;
-  border-radius: 28rpx;
-  box-shadow: 0 16rpx 40rpx rgba(15, 23, 42, 0.08);
-}
-
-.form-title {
-  display: block;
-  font-size: 34rpx;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.form-desc {
-  display: block;
-  margin-top: 10rpx;
-  margin-bottom: 28rpx;
-  font-size: 24rpx;
-  line-height: 1.5;
-  color: #64748b;
+  border-radius: 32rpx;
+  box-shadow: 0 24rpx 56rpx rgba(11, 59, 102, 0.24);
 }
 
 .already-box {
-  padding: 16rpx 20rpx;
-  margin-bottom: 24rpx;
+  padding: 16rpx 22rpx;
+  margin-bottom: 28rpx;
   background-color: #eff6ff;
   border: 1rpx solid #bfdbfe;
-  border-radius: 14rpx;
+  border-radius: 16rpx;
 }
 
 .already-text {
-  font-size: 23rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
   color: #1d4ed8;
 }
 
 .field {
-  margin-bottom: 24rpx;
+  margin-bottom: 30rpx;
 }
 
 .field-label {
   display: block;
-  margin-bottom: 10rpx;
-  font-size: 25rpx;
+  margin-bottom: 12rpx;
+  font-size: 30rpx;
   font-weight: 600;
-  color: #334155;
+  color: #1e293b;
 }
 
 .input-wrap {
   display: flex;
   align-items: center;
-  height: 92rpx;
-  padding: 0 24rpx;
+  height: 100rpx;
+  padding: 0 28rpx;
   background-color: #f8fafc;
-  border: 1rpx solid #cbd5e1;
-  border-radius: 16rpx;
+  border: 2rpx solid #e2e8f0;
+  border-radius: 18rpx;
 }
 
 .field-input {
   flex: 1;
   height: 100%;
-  font-size: 28rpx;
+  font-size: 32rpx;
   color: #0f172a;
 }
 
 .toggle-pwd {
+  display: flex;
   flex-shrink: 0;
-  margin-left: 16rpx;
-  font-size: 24rpx;
-  font-weight: 500;
-  color: #1677ff;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+  margin-left: 12rpx;
+}
+
+.toggle-pwd-icon {
+  width: 40rpx;
+  height: 40rpx;
 }
 
 .error-banner {
-  padding: 18rpx 20rpx;
-  margin-bottom: 22rpx;
+  padding: 18rpx 22rpx;
+  margin-bottom: 26rpx;
   background-color: #fef2f2;
   border: 1rpx solid #fecaca;
-  border-radius: 14rpx;
+  border-radius: 16rpx;
 }
 
 .error-text {
@@ -301,20 +275,21 @@ function handleBackHome(): void {
 
 .submit-btn {
   width: 100%;
-  height: 92rpx;
-  line-height: 92rpx;
-  margin-top: 8rpx;
-  font-size: 30rpx;
+  height: 96rpx;
+  line-height: 96rpx;
+  margin-top: 16rpx;
+  font-size: 31rpx;
   font-weight: 600;
   color: #ffffff;
   background: linear-gradient(135deg, #1677ff 0%, #2563eb 100%);
   border: none;
   border-radius: 18rpx;
-  box-shadow: 0 10rpx 24rpx rgba(22, 119, 255, 0.28);
+  box-shadow: 0 12rpx 28rpx rgba(22, 119, 255, 0.28);
 }
 
 .submit-btn.disabled {
-  background: #cbd5e1;
+  color: #94a3b8;
+  background: #e2e8f0;
   box-shadow: none;
 }
 
@@ -323,7 +298,8 @@ function handleBackHome(): void {
 }
 
 .back-link {
-  padding-top: 24rpx;
+  margin-top: 24rpx;
+  padding: 12rpx 0;
   text-align: center;
 }
 

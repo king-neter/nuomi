@@ -258,37 +258,245 @@ fn parse_query_map(query: &str) -> Option<JsonValue> {
     }
 }
 
-fn derive_action_and_resource(method: &Method, path: &str) -> (String, String) {
+fn pick_json_str<'a>(value: Option<&'a JsonValue>, keys: &[&str]) -> Option<&'a str> {
+    let root = value?;
+    // 兼容 { query: ..., body: ... } 复合入参结构
+    let candidate = root.get("body").unwrap_or(root);
+    for key in keys {
+        if let Some(s) = candidate.get(*key).and_then(|v| v.as_str()) {
+            let trimmed = s.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed);
+            }
+        }
+    }
+    None
+}
+
+fn format_with_id(prefix: &str, id: Option<&str>, suffix: &str) -> String {
+    match id.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(val) => format!("{prefix}（{val}）{suffix}"),
+        None => format!("{prefix}{suffix}"),
+    }
+}
+
+fn truncate_chars(text: String, max_len: usize) -> String {
+    text.chars().take(max_len).collect()
+}
+
+fn derive_action_and_resource(
+    method: &Method,
+    path: &str,
+    request_params: Option<&JsonValue>,
+    response_body: Option<&JsonValue>,
+    actor_username: Option<&str>,
+) -> (String, String, Option<String>) {
     let trimmed = path
         .strip_prefix("/api/v1/")
         .unwrap_or(path.trim_start_matches('/'));
-    let segments: Vec<&str> = trimmed
-        .split('/')
-        .filter(|s| !s.is_empty())
-        .take(4)
-        .collect();
-    let resource_type = segments
-        .first()
-        .copied()
-        .unwrap_or("api")
-        .chars()
-        .take(64)
-        .collect::<String>();
-    let action_segments: Vec<String> = segments
-        .iter()
-        .map(|s| {
-            if uuid::Uuid::parse_str(s).is_ok() {
-                "ID".to_owned()
-            } else {
-                s.to_ascii_uppercase().replace('-', "_")
-            }
-        })
-        .collect();
-    let action = format!("API_{}_{}", method.as_str(), action_segments.join("_"))
-        .chars()
-        .take(100)
-        .collect();
-    (action, resource_type)
+    let segments: Vec<&str> = trimmed.split('/').filter(|s| !s.is_empty()).collect();
+    let resource_type = truncate_chars(segments.first().copied().unwrap_or("api").to_owned(), 64);
+
+    let resp_id = pick_json_str(response_body, &["id"]);
+    let actor = actor_username.map(str::trim).filter(|s| !s.is_empty());
+
+    let (desc, resource_id): (String, Option<&str>) = match segments.as_slice() {
+        // Auth & current user
+        ["auth", "login"] => {
+            let user = pick_json_str(request_params, &["username"]).or(actor);
+            (format_with_id("账号登录", user, ""), user)
+        }
+        ["auth", "refresh"] => ("刷新登录令牌".to_owned(), None),
+        ["auth", "logout"] => (format_with_id("账号登出", actor, ""), actor),
+        ["auth", "me"] => (format_with_id("查询当前用户信息", actor, ""), actor),
+        ["auth", "me", "permissions"] => (format_with_id("查询当前用户权限", actor, ""), actor),
+        ["me", "menus"] => (format_with_id("查询当前用户菜单", actor, ""), actor),
+
+        // Users
+        ["users", "list"] => ("查询用户列表".to_owned(), None),
+        ["users", "create"] => {
+            let id = resp_id.or_else(|| pick_json_str(request_params, &["username"]));
+            (format_with_id("新增用户", id, "数据"), id)
+        }
+        ["users", id, "update"] => (format_with_id("修改用户", Some(id), "数据"), Some(id)),
+        ["users", id, "status"] => (format_with_id("变更用户", Some(id), "状态数据"), Some(id)),
+        ["users", id, "roles"] => (format_with_id("分配用户", Some(id), "角色数据"), Some(id)),
+
+        // Roles & permissions
+        ["roles", "list"] => ("查询角色列表".to_owned(), None),
+        ["roles", "create"] => {
+            let id = resp_id.or_else(|| pick_json_str(request_params, &["roleCode"]));
+            (format_with_id("新增角色", id, "数据"), id)
+        }
+        ["roles", id, "update"] => (format_with_id("修改角色", Some(id), "数据"), Some(id)),
+        ["roles", id, "delete"] => (format_with_id("删除角色", Some(id), "数据"), Some(id)),
+        ["roles", id, "copy"] => (format_with_id("复制角色", Some(id), "数据"), Some(id)),
+        ["roles", id, "users"] => (format_with_id("查询角色", Some(id), "成员列表"), Some(id)),
+        ["roles", id, "data-scopes", "get"] => {
+            (format_with_id("查询角色", Some(id), "数据范围"), Some(id))
+        }
+        ["roles", id, "data-scopes", "set"] => {
+            (format_with_id("设置角色", Some(id), "数据范围"), Some(id))
+        }
+        ["roles", id, "menus", "get"] => {
+            (format_with_id("查询角色", Some(id), "菜单配置"), Some(id))
+        }
+        ["roles", id, "menus", "set"] => {
+            (format_with_id("设置角色", Some(id), "菜单配置"), Some(id))
+        }
+        ["roles", id, "permissions", "get"] => {
+            (format_with_id("查询角色", Some(id), "权限配置"), Some(id))
+        }
+        ["roles", id, "permissions", "set"] => {
+            (format_with_id("设置角色", Some(id), "权限配置"), Some(id))
+        }
+        ["permissions"] => ("查询权限列表".to_owned(), None),
+
+        // Menus
+        ["menus", "list"] => ("查询菜单列表".to_owned(), None),
+        ["menus", "create"] => {
+            let id = resp_id.or_else(|| pick_json_str(request_params, &["menuCode"]));
+            (format_with_id("新增菜单", id, "数据"), id)
+        }
+        ["menus", "sort"] => ("调整菜单排序数据".to_owned(), None),
+        ["menus", id, "update"] => (format_with_id("修改菜单", Some(id), "数据"), Some(id)),
+        ["menus", id, "delete"] => (format_with_id("删除菜单", Some(id), "数据"), Some(id)),
+        ["menus", id, "status"] => (format_with_id("变更菜单", Some(id), "状态数据"), Some(id)),
+
+        // Audit logs
+        ["audit-logs"] => ("查询审计日志列表".to_owned(), None),
+
+        // Dicts
+        ["dicts", "types", "list"] => ("查询字典类型列表".to_owned(), None),
+        ["dicts", "types", "create"] => {
+            let id = resp_id.or_else(|| pick_json_str(request_params, &["dictCode"]));
+            (format_with_id("新增字典类型", id, "数据"), id)
+        }
+        ["dicts", "types", id, "update"] => {
+            (format_with_id("修改字典类型", Some(id), "数据"), Some(id))
+        }
+        ["dicts", "types", id, "delete"] => {
+            (format_with_id("删除字典类型", Some(id), "数据"), Some(id))
+        }
+        ["dicts", "types", id, "items", "list"] => (
+            format_with_id("查询字典类型", Some(id), "字典项列表"),
+            Some(id),
+        ),
+        ["dicts", "types", type_id, "items", "create"] => {
+            let id = resp_id
+                .or_else(|| pick_json_str(request_params, &["itemValue"]))
+                .or(Some(type_id));
+            (format_with_id("新增字典项", id, "数据"), id)
+        }
+        ["dicts", "items", item_id, "update"] => (
+            format_with_id("修改字典项", Some(item_id), "数据"),
+            Some(item_id),
+        ),
+        ["dicts", "items", item_id, "delete"] => (
+            format_with_id("删除字典项", Some(item_id), "数据"),
+            Some(item_id),
+        ),
+        ["dicts", "data", dict_code] => (
+            format_with_id("查询字典", Some(dict_code), "数据"),
+            Some(dict_code),
+        ),
+
+        // Workflows
+        ["workflows", "definitions", "list"] => ("查询审批流程定义列表".to_owned(), None),
+        ["workflows", "definitions", "create"] => {
+            let id = resp_id.or_else(|| pick_json_str(request_params, &["workflowCode"]));
+            (format_with_id("新增审批流程定义", id, "数据"), id)
+        }
+        ["workflows", "definitions", id, "update"] => (
+            format_with_id("修改审批流程定义", Some(id), "数据"),
+            Some(id),
+        ),
+        ["workflows", "tasks", "pending"] => ("查询待办审批任务列表".to_owned(), None),
+        ["workflows", "tasks", "done"] => ("查询已办审批任务列表".to_owned(), None),
+        ["workflows", "tasks", id, "approve"] => {
+            (format_with_id("审批通过任务", Some(id), "数据"), Some(id))
+        }
+        ["workflows", "tasks", id, "reject"] => {
+            (format_with_id("审批驳回任务", Some(id), "数据"), Some(id))
+        }
+        ["workflows", "instances"] => ("查询审批流程实例列表".to_owned(), None),
+
+        // Stores, dashboard, dailies, corrections, reports
+        ["stores"] => ("查询门店列表".to_owned(), None),
+        ["dashboard", "summary"] => ("查询工作台概览数据".to_owned(), None),
+        ["business", "dailies", "list"] => ("查询营业日报列表".to_owned(), None),
+        ["business", "dailies", "create"] => {
+            let id = resp_id.or_else(|| pick_json_str(request_params, &["businessDate"]));
+            (format_with_id("新增营业日报", id, "数据"), id)
+        }
+        ["business", "dailies", id, "detail"] => {
+            (format_with_id("查询营业日报", Some(id), "详情"), Some(id))
+        }
+        ["business", "dailies", id, "update"] => {
+            (format_with_id("修改营业日报", Some(id), "数据"), Some(id))
+        }
+        ["business", "dailies", id, "submit"] => {
+            (format_with_id("提交营业日报", Some(id), "审核"), Some(id))
+        }
+        ["business", "dailies", id, "withdraw"] => {
+            (format_with_id("撤回营业日报", Some(id), "审核"), Some(id))
+        }
+        ["business", "dailies", id, "approve"] => (
+            format_with_id("审核通过营业日报", Some(id), "数据"),
+            Some(id),
+        ),
+        ["business", "dailies", id, "reject"] => (
+            format_with_id("审核驳回营业日报", Some(id), "数据"),
+            Some(id),
+        ),
+        ["business", "dailies", id, "lock"] => {
+            (format_with_id("锁定营业日报", Some(id), "数据"), Some(id))
+        }
+        ["business", "dailies", id, "unlock"] => {
+            (format_with_id("解锁营业日报", Some(id), "数据"), Some(id))
+        }
+        ["business", "dailies", daily_id, "corrections"] => {
+            let id = resp_id.or(Some(daily_id));
+            (format_with_id("提交日报更正申请", id, "数据"), id)
+        }
+        ["business", "dailies", id, "reviews"] => (
+            format_with_id("查询营业日报", Some(id), "审核历史"),
+            Some(id),
+        ),
+        ["business", "corrections"] => ("查询日报更正申请列表".to_owned(), None),
+        ["business", "corrections", id, "approve"] => (
+            format_with_id("通过日报更正申请", Some(id), "数据"),
+            Some(id),
+        ),
+        ["business", "corrections", id, "reject"] => (
+            format_with_id("驳回日报更正申请", Some(id), "数据"),
+            Some(id),
+        ),
+        ["reports", "monthly"] => ("查询经营月报数据".to_owned(), None),
+        ["reports", "overview"] => ("查询经营概览报表数据".to_owned(), None),
+        ["reports", "trends"] => ("查询经营趋势报表数据".to_owned(), None),
+
+        // Fallback for unknown endpoints
+        _ => {
+            let path_id = segments
+                .iter()
+                .rev()
+                .find(|s| uuid::Uuid::parse_str(s).is_ok())
+                .copied();
+            let desc = format_with_id(
+                &format!("调用接口 {} {}", method.as_str(), trimmed),
+                path_id.or(resp_id),
+                "",
+            );
+            (desc, path_id.or(resp_id))
+        }
+    };
+
+    (
+        truncate_chars(desc, 100),
+        resource_type,
+        resource_id.map(|s| truncate_chars(s.to_owned(), 128)),
+    )
 }
 
 fn should_audit_path(method: &Method, path: &str) -> bool {
@@ -437,7 +645,10 @@ async fn request_audit_middleware(
 
     if do_audit && let Some(db) = state.db().cloned() {
         let actor = actor_slot.0.lock().ok().and_then(|g| g.clone());
-        let (action, resource_type) = derive_action_and_resource(&method, &path);
+        let actor_username = actor
+            .as_ref()
+            .map(|a| a.username.clone())
+            .or(login_username);
         let query_json = parse_query_map(&query);
         let request_params = match (query_json, request_body_json) {
             (Some(q), Some(b)) => Some(serde_json::json!({ "query": q, "body": b })),
@@ -445,12 +656,16 @@ async fn request_audit_middleware(
             (None, Some(b)) => Some(b),
             (None, None) => None,
         };
+        let (action, resource_type, resource_id) = derive_action_and_resource(
+            &method,
+            &path,
+            request_params.as_ref(),
+            response_body_json.as_ref(),
+            actor_username.as_deref(),
+        );
         let entry = NewApiAuditLog {
             actor_user_id: actor.as_ref().map(|a| a.user_id),
-            actor_username: actor
-                .as_ref()
-                .map(|a| a.username.clone())
-                .or(login_username),
+            actor_username,
             actor_role: actor.as_ref().and_then(|a| {
                 if a.role_codes.is_empty() {
                     None
@@ -460,7 +675,7 @@ async fn request_audit_middleware(
             }),
             action,
             resource_type,
-            resource_id: None,
+            resource_id,
             request_id: Some(req_id.as_str().to_owned()),
             client_type,
             http_method: method.as_str().to_owned(),
@@ -545,12 +760,51 @@ mod tests {
     }
 
     #[test]
-    fn derives_clean_action_and_resource_from_path() {
-        let (action, resource) = derive_action_and_resource(
+    fn derives_detailed_action_and_resource_id() {
+        let (action, resource, resource_id) = derive_action_and_resource(
             &Method::POST,
             "/api/v1/workflows/tasks/550e8400-e29b-41d4-a716-446655440000/approve",
+            None,
+            None,
+            Some("sadmin"),
         );
         assert_eq!(resource, "workflows");
-        assert_eq!(action, "API_POST_WORKFLOWS_TASKS_ID_APPROVE");
+        assert_eq!(
+            resource_id.as_deref(),
+            Some("550e8400-e29b-41d4-a716-446655440000")
+        );
+        assert_eq!(
+            action,
+            "审批通过任务（550e8400-e29b-41d4-a716-446655440000）数据"
+        );
+
+        let created = serde_json::json!({ "id": "660e8400-e29b-41d4-a716-446655440001" });
+        let (create_action, create_resource, create_id) = derive_action_and_resource(
+            &Method::POST,
+            "/api/v1/users/create",
+            None,
+            Some(&created),
+            Some("sadmin"),
+        );
+        assert_eq!(create_resource, "users");
+        assert_eq!(
+            create_id.as_deref(),
+            Some("660e8400-e29b-41d4-a716-446655440001")
+        );
+        assert_eq!(
+            create_action,
+            "新增用户（660e8400-e29b-41d4-a716-446655440001）数据"
+        );
+
+        let (dict_action, dict_resource, dict_id) = derive_action_and_resource(
+            &Method::POST,
+            "/api/v1/dicts/data/daily_status",
+            None,
+            None,
+            Some("sadmin"),
+        );
+        assert_eq!(dict_resource, "dicts");
+        assert_eq!(dict_id.as_deref(), Some("daily_status"));
+        assert_eq!(dict_action, "查询字典（daily_status）数据");
     }
 }

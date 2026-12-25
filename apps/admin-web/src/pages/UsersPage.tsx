@@ -391,19 +391,11 @@ export function UsersPage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           flexWrap: 'wrap',
           gap: 12,
         }}
       >
-        <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            用户管理
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            管理系统账号、启停状态与角色授权
-          </Typography.Text>
-        </div>
         <Space>
           <Button
             icon={<ReloadOutlined />}

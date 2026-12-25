@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import { LockOutlined, UserOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Form, Input, Space, Typography } from 'antd';
+import {
+  AuditOutlined,
+  FileDoneOutlined,
+  LineChartOutlined,
+  LockOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import { Alert, Button, Form, Input, Space, Typography } from 'antd';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../stores/authContext';
@@ -52,54 +58,65 @@ export function LoginPage() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg, #f0f5ff 0%, #f5f7fa 50%, #e6f4ff 100%)',
-        padding: 24,
-      }}
-    >
-      <Card
-        style={{
-          width: 420,
-          maxWidth: '100%',
-          boxShadow: '0 8px 28px rgba(15, 23, 42, 0.08)',
-          borderRadius: 12,
-        }}
-      >
-        <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-          <div style={{ textAlign: 'center', paddingTop: 4 }}>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 12,
-                background: '#1677ff',
-                color: '#ffffff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 700,
-                fontSize: 16,
-                letterSpacing: 1,
-                marginBottom: 12,
-              }}
-            >
-             
-            </div>
-            <Typography.Title level={4} style={{ margin: 0 }}>
-              糯米电竞门店经营管理系统
-            </Typography.Title>
-            <Typography.Text type="secondary">
-              请使用已授权的管理后台账号登录
-            </Typography.Text>
+    <div className="login-page">
+      <section className="login-hero">
+        <div className="login-hero-grid" aria-hidden="true" />
+        <div className="login-hero-top">
+          <div className="brand-mark" aria-hidden="true">
+            糯
+          </div>
+          <div>
+            <div className="login-brand-name">糯米电竞</div>
+            <div className="login-brand-sub">经营数据台</div>
+          </div>
+        </div>
+
+        <div className="login-hero-copy">
+          <h1>
+            每一笔营收，
+            <br />
+            都有据可查。
+          </h1>
+          <p>日报填报、审核流转、月结锁定与经营分析，在一处完成。</p>
+        </div>
+
+        <ul className="login-points">
+          <li>
+            <FileDoneOutlined />
+            <span>
+              <strong>营业日报</strong>
+              22 项原始录入，后端精确计算
+            </span>
+          </li>
+          <li>
+            <AuditOutlined />
+            <span>
+              <strong>审核与月结</strong>
+              提交、审核、锁定、更正全程留痕
+            </span>
+          </li>
+          <li>
+            <LineChartOutlined />
+            <span>
+              <strong>经营分析</strong>
+              月报、总览与趋势只统计已审核数据
+            </span>
+          </li>
+        </ul>
+
+        <div className="login-hero-foot">糯米电竞门店经营数据管理系统</div>
+      </section>
+
+      <section className="login-panel">
+        <div className="login-form-wrap">
+          <div className="login-form-head">
+            <h2>登录管理后台</h2>
+            <p>请使用已授权的管理后台账号登录</p>
           </div>
 
           {error && (
             <Alert
+              style={{ marginTop: 20 }}
               type="error"
               showIcon
               title={error.message}
@@ -138,21 +155,26 @@ export function LoginPage() {
               />
             </Form.Item>
 
-            <Form.Item style={{ marginBottom: 4 }}>
-              <Button type="primary" block htmlType="submit" loading={submitting}>
+            <Form.Item style={{ marginTop: 8, marginBottom: 4 }}>
+              <Button
+                className="login-submit"
+                type="primary"
+                block
+                htmlType="submit"
+                loading={submitting}
+              >
                 登录
               </Button>
             </Form.Item>
           </Form>
 
-          <Typography.Text
-            type="secondary"
-            style={{ display: 'block', textAlign: 'center', fontSize: 12 }}
-          >
-            所有认证与权限校验均由后端服务实时执行
-          </Typography.Text>
-        </Space>
-      </Card>
+          <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+            <Typography.Text className="login-footnote">
+              所有认证与权限校验均由后端服务实时执行
+            </Typography.Text>
+          </Space>
+        </div>
+      </section>
     </div>
   );
 }

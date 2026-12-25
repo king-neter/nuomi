@@ -102,7 +102,7 @@ export function RevenueTrendChart({
                 width: 12,
                 height: 12,
                 borderRadius: 2,
-                background: '#1677ff',
+                background: 'var(--brand-600)',
               }}
             />
             <Typography.Text style={{ fontSize: 12 }}>
@@ -116,7 +116,7 @@ export function RevenueTrendChart({
                 width: 12,
                 height: 12,
                 borderRadius: 2,
-                background: '#13c2c2',
+                background: 'var(--amber)',
               }}
             />
             <Typography.Text style={{ fontSize: 12 }}>
@@ -133,11 +133,11 @@ export function RevenueTrendChart({
             borderRadius: 999,
             overflow: 'hidden',
             display: 'flex',
-            background: '#f0f0f0',
+            background: '#eef3f4',
           }}
         >
-          <div style={{ width: `${shareStats.netPct}%`, background: '#1677ff' }} />
-          <div style={{ width: `${shareStats.goodsPct}%`, background: '#13c2c2' }} />
+          <div style={{ width: `${shareStats.netPct}%`, background: 'var(--brand-600)' }} />
+          <div style={{ width: `${shareStats.goodsPct}%`, background: 'var(--amber)' }} />
         </div>
       </div>
 
@@ -212,7 +212,7 @@ export function RevenueTrendChart({
           </span>
           <span>
             网费：
-            <Typography.Text strong className="tabular" style={{ color: '#1677ff' }}>
+            <Typography.Text strong className="tabular" style={{ color: 'var(--brand-600)' }}>
               {formatCurrency(activeRow.raw.netFeeTotal)}
             </Typography.Text>
             {activeRow.stackSum > 0 && (
@@ -223,7 +223,7 @@ export function RevenueTrendChart({
           </span>
           <span>
             商品：
-            <Typography.Text strong className="tabular" style={{ color: '#08979c' }}>
+            <Typography.Text strong className="tabular" style={{ color: 'var(--amber-700)' }}>
               {formatCurrency(activeRow.raw.goodsTotal)}
             </Typography.Text>
             {activeRow.stackSum > 0 && (

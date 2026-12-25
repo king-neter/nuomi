@@ -144,7 +144,7 @@ export function WorkflowDefinitionsPage() {
           description: values.description || null,
           nodes: values.nodes,
         });
-        void message.success('已发布新版本流程配置，不影响在途实例');
+        void message.success('流程配置已更新，不影响在途实例');
       } else {
         await createWorkflowDefinition({
           flowCode: values.flowCode,
@@ -173,12 +173,6 @@ export function WorkflowDefinitionsPage() {
       dataIndex: 'bizType',
       width: 120,
       render: (val: string) => <Tag color="blue">{BIZ_TYPE_LABELS[val] ?? val}</Tag>,
-    },
-    {
-      title: '版本',
-      dataIndex: 'version',
-      width: 80,
-      render: (val: number) => <Tag>v{val}</Tag>,
     },
     {
       title: '状态',
@@ -221,7 +215,7 @@ export function WorkflowDefinitionsPage() {
             icon={<EditOutlined />}
             onClick={() => openEditModal(record)}
           >
-            发新版
+            编辑
           </Button>
         ) : (
           '-'
@@ -231,24 +225,27 @@ export function WorkflowDefinitionsPage() {
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Card
-        title="审批流配置"
-        extra={
-          <Space>
-            <Button icon={<ReloadOutlined />} onClick={() => void loadDefinitions()}>
-              刷新
-            </Button>
-            {canManage && (
-              <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
-                新建流程
-              </Button>
-            )}
-          </Space>
-        }
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
       >
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-          修改已有流程会自动生成新版本（旧版本停用保留），正在审批中的历史单据仍按发起时快照继续流转。
-        </Typography.Paragraph>
+        <Space>
+          <Button icon={<ReloadOutlined />} onClick={() => void loadDefinitions()}>
+            刷新
+          </Button>
+          {canManage && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}>
+              新建流程
+            </Button>
+          )}
+        </Space>
+      </div>
+      <Card>
         <Table<WorkflowDefinition>
           rowKey="id"
           loading={loading}
@@ -260,7 +257,7 @@ export function WorkflowDefinitionsPage() {
       </Card>
 
       <Modal
-        title={editing ? `基于 ${editing.flowCode} v${editing.version} 发布新版本` : '新建审批流'}
+        title={editing ? `编辑流程 · ${editing.flowCode}` : '新建审批流'}
         open={modalOpen}
         width={760}
         onCancel={() => setModalOpen(false)}

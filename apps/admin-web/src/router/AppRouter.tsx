@@ -2,7 +2,6 @@ import { useMemo, type ReactNode } from 'react';
 import { Button, Result, Spin } from 'antd';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AdminLayout } from '../layouts/AdminLayout';
-import { DashboardPage } from '../pages/DashboardPage';
 import { ForbiddenPage } from '../pages/ForbiddenPage';
 import { LoginPage } from '../pages/LoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
@@ -13,9 +12,15 @@ import { resolveAdminComponent } from './componentRegistry';
 import { flattenMenuRoutes } from './menuUtils';
 
 const KNOWN_ROUTE_DEFAULT_PERMISSIONS: Readonly<Record<string, string>> = Object.freeze({
+  '/business/dailies': PERMISSIONS.BUSINESS_DAILY_LIST,
+  '/business/reviews': PERMISSIONS.BUSINESS_DAILY_APPROVE,
+  '/business/reports': PERMISSIONS.BUSINESS_REPORT_MONTHLY,
+  '/workflow/tasks': PERMISSIONS.WORKFLOW_TASK_LIST,
   '/system/users': PERMISSIONS.SYSTEM_USER_LIST,
   '/system/roles': PERMISSIONS.SYSTEM_ROLE_LIST,
   '/system/menus': PERMISSIONS.SYSTEM_MENU_LIST,
+  '/system/dicts': PERMISSIONS.SYSTEM_DICT_LIST,
+  '/system/workflows': PERMISSIONS.WORKFLOW_DEFINITION_LIST,
   '/system/audits': PERMISSIONS.SYSTEM_ROLE_LIST,
 });
 
@@ -31,7 +36,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#f5f7fa',
+          background: 'var(--canvas)',
         }}
       >
         <Spin size="large" description="正在验证登录状态与权限..." />
@@ -51,7 +56,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#f5f7fa',
+          background: 'var(--canvas)',
           padding: 24,
         }}
       >
@@ -82,6 +87,13 @@ export function AppRouter() {
   const dynamicPaths = useMemo(
     () => new Set(dynamicRoutes.map((route) => route.routePath)),
     [dynamicRoutes],
+  );
+  const firstAuthorizedPath = useMemo(
+    () =>
+      dynamicRoutes.find(
+        (route) => route.routePath !== '/' && (!route.permissionCode || hasPermission(route.permissionCode)),
+      )?.routePath ?? null,
+    [dynamicRoutes, hasPermission],
   );
 
   const renderDynamicElement = (
@@ -124,7 +136,18 @@ export function AppRouter() {
           ),
         )}
 
-        {!dynamicPaths.has('/') && <Route index element={<DashboardPage />} />}
+        {!dynamicPaths.has('/') && (
+          <Route
+            index
+            element={
+              firstAuthorizedPath ? (
+                <Navigate to={firstAuthorizedPath} replace />
+              ) : (
+                <ForbiddenPage />
+              )
+            }
+          />
+        )}
 
         {Object.entries(KNOWN_ROUTE_DEFAULT_PERMISSIONS).map(([path, defaultPermission]) =>
           dynamicPaths.has(path) ? null : (

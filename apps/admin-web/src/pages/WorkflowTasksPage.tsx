@@ -154,7 +154,7 @@ export function WorkflowTasksPage() {
         <Space direction="vertical" size={0}>
           <Typography.Text strong>{r.flowName ?? r.flowCode ?? '审批流'}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            v{r.definitionVersion ?? 1} · 节点 {r.nodeOrder}：{r.nodeName}
+            节点 {r.nodeOrder}：{r.nodeName}
           </Typography.Text>
         </Space>
       ),
@@ -246,14 +246,20 @@ export function WorkflowTasksPage() {
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Card
-        title="我的审批待办"
-        extra={
-          <Button icon={<ReloadOutlined />} onClick={() => void loadTasks()}>
-            刷新
-          </Button>
-        }
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
       >
+        <Button icon={<ReloadOutlined />} onClick={() => void loadTasks()}>
+          刷新
+        </Button>
+      </div>
+      <Card>
         <Tabs
           activeKey={activeTab}
           onChange={(k) => setActiveTab(k as 'pending' | 'done')}

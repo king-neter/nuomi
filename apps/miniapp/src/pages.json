@@ -9,7 +9,8 @@
     {
       "path": "pages/auth/login",
       "style": {
-        "navigationBarTitleText": "登录与身份绑定"
+        "navigationBarTitleText": "登录",
+        "backgroundColor": "#1677ff"
       }
     },
     {

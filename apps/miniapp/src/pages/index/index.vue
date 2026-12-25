@@ -188,7 +188,10 @@ function openProfile(): void {
       class="hero-card"
       :class="{ 'is-guest': !authStore.isAuthenticated }"
     >
-      <view class="hero-top">
+      <view
+        v-if="authStore.isAuthenticated"
+        class="hero-top"
+      >
         <view class="brand-chip">
           <view class="brand-logo-pill">
             <image
@@ -240,8 +243,13 @@ function openProfile(): void {
         v-else
         class="hero-guest"
       >
-        <text class="guest-title">欢迎使用 糯米电竞移动端</text>
-        <text class="guest-desc">登录后查看门店真实营业概览、日报录入、店长审核与经营月报。</text>
+        <view class="guest-logo-wrap">
+          <image
+            class="guest-logo-img"
+            src="/static/logo.png"
+            mode="aspectFit"
+          />
+        </view>
         <button
           class="hero-login-btn"
           @tap="openLogin"
@@ -508,13 +516,13 @@ function openProfile(): void {
   min-height: 100vh;
   padding: 0 0 calc(100rpx + env(safe-area-inset-bottom));
   overflow: hidden;
-  background: linear-gradient(155deg, #0b3b66 0%, #1652a8 48%, #1677ff 100%);
+  background: linear-gradient(155deg, #1677ff 0%, #3b8eff 52%, #69b1ff 100%);
 }
 
 .hero-card {
   padding: 32rpx 28rpx;
   margin-bottom: 22rpx;
-  background: linear-gradient(135deg, #0b3b66 0%, #1652a8 52%, #1677ff 100%);
+  background: linear-gradient(135deg, #1677ff 0%, #3b8eff 55%, #69b1ff 100%);
   border-radius: 28rpx;
   box-shadow: 0 16rpx 36rpx rgba(22, 82, 168, 0.24);
 }
@@ -531,47 +539,40 @@ function openProfile(): void {
   box-shadow: none;
 }
 
-.hero-card.is-guest .brand-chip {
-  gap: 16rpx;
-  padding: 12rpx 32rpx 12rpx 12rpx;
-}
-
-.hero-card.is-guest .brand-logo-pill {
-  width: 76rpx;
-  height: 70rpx;
-  padding: 6rpx 8rpx;
-}
-
-.hero-card.is-guest .brand-chip-text {
-  font-size: 32rpx;
-}
-
 .hero-card.is-guest .hero-guest {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0 0 80rpx;
+  padding: 0;
   text-align: center;
 }
 
-.hero-card.is-guest .guest-title {
-  font-size: 52rpx;
+.hero-card.is-guest .guest-logo-wrap {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 172rpx;
+  height: 146rpx;
+  padding: 16rpx 20rpx;
+  margin-bottom: 56rpx;
+  background-color: #ffffff;
+  border-radius: 32rpx;
+  box-shadow: 0 16rpx 36rpx rgba(11, 59, 102, 0.3);
 }
 
-.hero-card.is-guest .guest-desc {
-  max-width: 600rpx;
-  margin-top: 24rpx;
-  font-size: 30rpx;
-  line-height: 1.7;
+.hero-card.is-guest .guest-logo-img {
+  width: 100%;
+  height: 100%;
 }
 
 .hero-card.is-guest .hero-login-btn {
   width: 420rpx;
   height: 96rpx;
   line-height: 96rpx;
-  margin: 56rpx 0 0;
+  margin: 0;
   font-size: 34rpx;
   box-shadow: 0 12rpx 28rpx rgba(11, 59, 102, 0.28);
 }

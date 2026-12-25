@@ -37,8 +37,10 @@ pub struct DashboardSummaryResponse {
     pub admin_menu_count: i64,
     pub miniapp_menu_count: i64,
     pub recent_audit_count: i64,
-    pub database_status: &'static str,
-    pub redis_status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub database_status: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redis_status: Option<&'static str>,
     pub stores: Vec<StoreBrief>,
     pub recent_audits: Vec<AuditLogDto>,
 }
@@ -48,6 +50,7 @@ pub async fn get_dashboard_summary(
     auth_user: AuthUser,
 ) -> Result<Json<DashboardSummaryResponse>, AppError> {
     let db = state.require_db(auth_user.request_id.clone())?;
+    let is_super_admin = auth_user.is_super_admin();
 
     let store_rows = StoreRepository::list_all(db).await.unwrap_or_default();
     let store_count = store_rows.len() as i64;
@@ -75,12 +78,17 @@ pub async fn get_dashboard_summary(
         vec![]
     };
 
-    let redis_status = match state.redis() {
-        None => "disabled",
-        Some(mut conn) => match conn.get::<_, Option<String>>("__health_ping__").await {
-            Ok(_) => "ok",
-            Err(_) => "error",
-        },
+    let (database_status, redis_status) = if is_super_admin {
+        let redis = match state.redis() {
+            None => "disabled",
+            Some(mut conn) => match conn.get::<_, Option<String>>("__health_ping__").await {
+                Ok(_) => "ok",
+                Err(_) => "error",
+            },
+        };
+        (Some("ok"), Some(redis))
+    } else {
+        (None, None)
     };
 
     Ok(Json(DashboardSummaryResponse {
@@ -92,7 +100,7 @@ pub async fn get_dashboard_summary(
         admin_menu_count,
         miniapp_menu_count,
         recent_audit_count,
-        database_status: "ok",
+        database_status,
         redis_status,
         stores: store_rows
             .into_iter()

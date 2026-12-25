@@ -687,7 +687,7 @@ function openLogin(): void {
 .hero-card {
   padding: 28rpx 26rpx;
   margin-bottom: 18rpx;
-  background: linear-gradient(135deg, #0b3b66 0%, #1652a8 55%, #1677ff 100%);
+  background: linear-gradient(135deg, #1677ff 0%, #3b8eff 55%, #69b1ff 100%);
   border-radius: 26rpx;
   box-shadow: 0 14rpx 34rpx rgba(22, 82, 168, 0.22);
 }
