@@ -1,0 +1,1 @@
+<!-- 占位组件：实际动态 TabBar 由各 Tab 页内 Vue 组件 CustomTabBar.vue 渲染（共享 Pinia 状态） -->

@@ -6,6 +6,8 @@ import { ApiError } from '@/api/client';
 import { LOGIN_PAGE_PATH } from '@/router/pageRegistry';
 import { useAuthStore } from '@/stores/auth';
 import { useBusinessContextStore } from '@/stores/business';
+import { useTabBarStore } from '@/stores/tabbar';
+import CustomTabBar from '@/components/CustomTabBar.vue';
 import {
   DEFAULT_BUSINESS_MONTH,
   calcDisplayRatioPercent,
@@ -20,6 +22,7 @@ import {
 
 const authStore = useAuthStore();
 const businessCtx = useBusinessContextStore();
+const tabBarStore = useTabBarStore();
 
 const month = computed(() => businessCtx.selectedMonth || DEFAULT_BUSINESS_MONTH);
 const report = ref<MonthlyReportDto | null>(null);
@@ -83,6 +86,7 @@ const summaryCells = computed(() => {
 });
 
 onShow(() => {
+  tabBarStore.setActivePath('/pages/report/index');
   authStore.hydrateFromStorage();
   if (authStore.isAuthenticated) {
     if (authStore.canViewReports) {
@@ -344,6 +348,7 @@ function openLogin(): void {
       </template>
     </template>
 
+    <CustomTabBar active-path="/pages/report/index" />
   </view>
 </template>
 

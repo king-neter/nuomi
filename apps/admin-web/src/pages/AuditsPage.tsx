@@ -48,6 +48,33 @@ const METHOD_COLORS: Record<string, string> = {
   DELETE: 'red',
 };
 
+const ROLE_LABELS: Record<string, string> = {
+  EMPLOYEE: '员工',
+  STORE_ADMIN: '经营管理员',
+  STORE_MANAGER: '店长',
+  SUPER_ADMIN: '超级管理员',
+};
+
+function renderRoleTags(roleText: string | null) {
+  if (!roleText) {
+    return '-';
+  }
+  const roles = roleText
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (roles.length === 0) {
+    return '-';
+  }
+  return (
+    <Space size={4} wrap>
+      {roles.map((role) => (
+        <Tag key={role}>{ROLE_LABELS[role] ?? role}</Tag>
+      ))}
+    </Space>
+  );
+}
+
 function renderStatusTag(status: number | null) {
   if (status === null || status === undefined) {
     return '-';
@@ -172,19 +199,19 @@ export function AuditsPage() {
       },
     },
     {
-      title: '操作人 / 角色',
-      key: 'actor',
-      width: 150,
-      render: (_, r) => (
-        <Space orientation="vertical" size={0}>
-          <span>{r.actorUsername || '未登录/系统'}</span>
-          {r.actorRole && (
-            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-              {r.actorRole}
-            </Typography.Text>
-          )}
-        </Space>
-      ),
+      title: '操作人',
+      dataIndex: 'actorUsername',
+      key: 'actorUsername',
+      width: 120,
+      ellipsis: true,
+      render: (value: string | null) => value || '未登录/系统',
+    },
+    {
+      title: '角色',
+      dataIndex: 'actorRole',
+      key: 'actorRole',
+      width: 140,
+      render: (value: string | null) => renderRoleTags(value),
     },
     {
       title: 'IP 地址',
@@ -195,9 +222,9 @@ export function AuditsPage() {
         value ? <Typography.Text code>{value}</Typography.Text> : '-',
     },
     {
-      title: '请求接口 / 动作',
-      key: 'endpoint',
-      width: 280,
+      title: '请求接口',
+      key: 'requestPath',
+      width: 260,
       ellipsis: true,
       render: (_, r) =>
         r.requestPath ? (
@@ -210,8 +237,17 @@ export function AuditsPage() {
             </Typography.Text>
           </Space>
         ) : (
-          <Tag color="blue">{r.action}</Tag>
+          '-'
         ),
+    },
+    {
+      title: '动作',
+      dataIndex: 'action',
+      key: 'action',
+      width: 180,
+      ellipsis: true,
+      render: (value: string | null) =>
+        value ? <Tag color="blue">{value}</Tag> : '-',
     },
     {
       title: '状态 / 耗时',
@@ -364,7 +400,7 @@ export function AuditsPage() {
           columns={columns}
           dataSource={items}
           loading={loading}
-          scroll={{ x: 1280 }}
+          scroll={{ x: 1620 }}
           locale={{ emptyText: <Empty description="暂无审计日志记录" /> }}
           pagination={{
             current: page,
@@ -418,7 +454,7 @@ export function AuditsPage() {
                     selected.actorUserId ? ` (${selected.actorUserId})` : ''
                   }`,
                 },
-                { key: 'actorRole', label: '角色', children: selected.actorRole || '-' },
+                { key: 'actorRole', label: '角色', children: renderRoleTags(selected.actorRole) },
                 {
                   key: 'ip',
                   label: 'IP 地址',
@@ -463,12 +499,17 @@ export function AuditsPage() {
                 },
                 {
                   key: 'action',
-                  label: '动作 / 资源',
+                  label: '动作',
+                  span: 2,
+                  children: selected.action ? <Tag color="blue">{selected.action}</Tag> : '-',
+                },
+                {
+                  key: 'resource',
+                  label: '资源',
                   span: 2,
                   children: (
                     <Space size={6} wrap>
-                      <Tag color="blue">{selected.action}</Tag>
-                      <span>{selected.resourceType}</span>
+                      <span>{selected.resourceType || '-'}</span>
                       {selected.resourceId && (
                         <Typography.Text code>{selected.resourceId}</Typography.Text>
                       )}

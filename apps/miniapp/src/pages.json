@@ -50,6 +50,7 @@
     }
   ],
   "tabBar": {
+    "custom": true,
     "color": "#64748b",
     "selectedColor": "#1677ff",
     "backgroundColor": "#ffffff",
@@ -60,6 +61,12 @@
         "text": "首页",
         "iconPath": "static/home1.png",
         "selectedIconPath": "static/home.png"
+      },
+      {
+        "pagePath": "pages/report/index",
+        "text": "统计报表",
+        "iconPath": "static/managercenter2.png",
+        "selectedIconPath": "static/managercenter.png"
       },
       {
         "pagePath": "pages/user/index",

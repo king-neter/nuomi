@@ -145,12 +145,6 @@ function handleBackHome(): void {
         <text class="back-link-text">返回首页</text>
       </view>
     </view>
-
-    <view class="security-tip">
-      <text class="security-tip-text">
-        安全说明：本页面直连 POST /api/v1/auth/login，不内置任何演示弱密码或离线假登录；微信一键绑定将在后续迭代接入。
-      </text>
-    </view>
   </view>
 </template>
 
@@ -335,17 +329,6 @@ function handleBackHome(): void {
 
 .back-link-text {
   font-size: 26rpx;
-  color: #64748b;
-}
-
-.security-tip {
-  padding: 24rpx 16rpx 0;
-  text-align: center;
-}
-
-.security-tip-text {
-  font-size: 22rpx;
-  line-height: 1.6;
   color: #64748b;
 }
 </style>

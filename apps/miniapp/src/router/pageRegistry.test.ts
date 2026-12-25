@@ -73,6 +73,11 @@ describe('MINIAPP_PAGE_REGISTRY', () => {
     expect(switchTab).toHaveBeenCalledWith({ url: '/pages/index/index' });
     expect(navigateTo).not.toHaveBeenCalled();
 
+    switchTab.mockClear();
+    expect(navigateByComponentKey('mini.report')).toBe(true);
+    expect(switchTab).toHaveBeenCalledWith({ url: '/pages/report/index' });
+    expect(navigateTo).not.toHaveBeenCalled();
+
     expect(navigateByComponentKey('mini.daily.review')).toBe(true);
     expect(navigateTo).toHaveBeenCalledWith({ url: '/pages/business/review' });
 

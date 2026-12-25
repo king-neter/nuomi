@@ -1,0 +1,44 @@
+name: nuomi-app
+
+services:
+  api-server:
+    build:
+      context: ../../backend
+      dockerfile: ../deploy/docker/api-server/Dockerfile
+    image: nuomi-api-server:latest
+    container_name: api-server
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - infra_default
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nginx
+    restart: unless-stopped
+    depends_on:
+      - api-server
+    ports:
+      - "192.168.176.130:8088:80"
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - infra_default
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    depends_on:
+      - nginx
+    command: ["tunnel", "--no-autoupdate", "--url", "http://nginx:80"]
+    networks:
+      - infra_default
+
+networks:
+  infra_default:
+    external: true

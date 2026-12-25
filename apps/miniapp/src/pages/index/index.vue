@@ -8,6 +8,8 @@ import { useAuthStore } from '@/stores/auth';
 import { useBusinessContextStore } from '@/stores/business';
 import { useDashboardStore } from '@/stores/dashboard';
 import { useMenuStore, type MiniappEntryItem } from '@/stores/menu';
+import { useTabBarStore } from '@/stores/tabbar';
+import CustomTabBar from '@/components/CustomTabBar.vue';
 import {
   DEFAULT_BUSINESS_MONTH,
   calcDisplayRatioPercent,
@@ -24,14 +26,15 @@ const authStore = useAuthStore();
 const menuStore = useMenuStore();
 const dashboardStore = useDashboardStore();
 const businessCtx = useBusinessContextStore();
+const tabBarStore = useTabBarStore();
 
 const overview = ref<BusinessOverviewDto | null>(null);
 const overviewLoading = ref(false);
 const overviewError = ref<string | null>(null);
 const activeMonth = computed(() => businessCtx.selectedMonth || DEFAULT_BUSINESS_MONTH);
 
-// 首页、个人中心属于底部默认固定导航，不作为动态业务菜单重复渲染
-const FIXED_NAV_KEYS = new Set(['mini.home', 'mini.profile']);
+// 首页、统计报表、个人中心属于底部 Tab 导航，不作为动态业务菜单重复渲染
+const FIXED_NAV_KEYS = new Set(['mini.home', 'mini.report', 'mini.profile']);
 const dynamicMenus = computed<MiniappEntryItem[]>(() =>
   menuStore.flatEntryMenus.filter((item: MiniappEntryItem) => !FIXED_NAV_KEYS.has(item.componentKey)),
 );
@@ -78,6 +81,7 @@ const overviewKpis = computed(() => {
 });
 
 onShow(() => {
+  tabBarStore.setActivePath('/pages/index/index');
   authStore.hydrateFromStorage();
   if (authStore.isAuthenticated) {
     void loadAll();
@@ -157,7 +161,7 @@ function openReview(): void {
 }
 
 function openReport(): void {
-  uni.navigateTo({ url: '/pages/report/index' });
+  uni.switchTab({ url: '/pages/report/index' });
 }
 
 function openEntry(): void {
@@ -175,9 +179,15 @@ function openProfile(): void {
 </script>
 
 <template>
-  <view class="home-page">
+  <view
+    class="home-page"
+    :class="{ 'is-guest': !authStore.isAuthenticated }"
+  >
     <!-- 顶部渐变品牌卡 -->
-    <view class="hero-card">
+    <view
+      class="hero-card"
+      :class="{ 'is-guest': !authStore.isAuthenticated }"
+    >
       <view class="hero-top">
         <view class="brand-chip">
           <view class="brand-logo-pill">
@@ -239,24 +249,6 @@ function openProfile(): void {
           立即登录
         </button>
       </view>
-    </view>
-
-    <!-- 未登录引导卡 -->
-    <view
-      v-if="!authStore.isAuthenticated"
-      class="section-card guide-card"
-    >
-      <text class="guide-badge">未登录状态</text>
-      <text class="guide-title">请先完成账号登录</text>
-      <text class="guide-desc">
-        为保证权限与财务数据安全，首页不展示模拟营业额或伪造菜单。登录后将实时同步门店营业概览与授权功能入口。
-      </text>
-      <button
-        class="primary-btn"
-        @tap="openLogin"
-      >
-        前往登录页
-      </button>
     </view>
 
     <!-- 已登录：真实营业概览卡（仅具备统计权限的角色可见） -->
@@ -497,6 +489,7 @@ function openProfile(): void {
       </view>
     </view>
 
+    <CustomTabBar active-path="/pages/index/index" />
   </view>
 </template>
 
@@ -507,12 +500,80 @@ function openProfile(): void {
   background-color: #f3f6fb;
 }
 
+.home-page.is-guest {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 100vh;
+  padding: 0 0 calc(100rpx + env(safe-area-inset-bottom));
+  overflow: hidden;
+  background: linear-gradient(155deg, #0b3b66 0%, #1652a8 48%, #1677ff 100%);
+}
+
 .hero-card {
   padding: 32rpx 28rpx;
   margin-bottom: 22rpx;
   background: linear-gradient(135deg, #0b3b66 0%, #1652a8 52%, #1677ff 100%);
   border-radius: 28rpx;
   box-shadow: 0 16rpx 36rpx rgba(22, 82, 168, 0.24);
+}
+
+.hero-card.is-guest {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 40rpx 44rpx 64rpx;
+  margin-bottom: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.hero-card.is-guest .brand-chip {
+  gap: 16rpx;
+  padding: 12rpx 32rpx 12rpx 12rpx;
+}
+
+.hero-card.is-guest .brand-logo-pill {
+  width: 76rpx;
+  height: 70rpx;
+  padding: 6rpx 8rpx;
+}
+
+.hero-card.is-guest .brand-chip-text {
+  font-size: 32rpx;
+}
+
+.hero-card.is-guest .hero-guest {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0 80rpx;
+  text-align: center;
+}
+
+.hero-card.is-guest .guest-title {
+  font-size: 52rpx;
+}
+
+.hero-card.is-guest .guest-desc {
+  max-width: 600rpx;
+  margin-top: 24rpx;
+  font-size: 30rpx;
+  line-height: 1.7;
+}
+
+.hero-card.is-guest .hero-login-btn {
+  width: 420rpx;
+  height: 96rpx;
+  line-height: 96rpx;
+  margin: 56rpx 0 0;
+  font-size: 34rpx;
+  box-shadow: 0 12rpx 28rpx rgba(11, 59, 102, 0.28);
 }
 
 .hero-top {
@@ -755,53 +816,6 @@ function openProfile(): void {
   border: 1rpx solid #e2e8f0;
   border-radius: 24rpx;
   box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.04);
-}
-
-.guide-card {
-  text-align: center;
-  padding: 40rpx 32rpx;
-}
-
-.guide-badge {
-  display: inline-block;
-  padding: 6rpx 18rpx;
-  margin-bottom: 16rpx;
-  font-size: 22rpx;
-  font-weight: 500;
-  color: #1677ff;
-  background-color: #eff6ff;
-  border-radius: 999rpx;
-}
-
-.guide-title {
-  display: block;
-  font-size: 32rpx;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.guide-desc {
-  display: block;
-  margin: 14rpx 0 28rpx;
-  font-size: 24rpx;
-  line-height: 1.65;
-  color: #64748b;
-}
-
-.primary-btn {
-  width: 100%;
-  height: 84rpx;
-  line-height: 84rpx;
-  font-size: 28rpx;
-  font-weight: 600;
-  color: #ffffff;
-  background: linear-gradient(135deg, #1677ff 0%, #2563eb 100%);
-  border: none;
-  border-radius: 16rpx;
-}
-
-.primary-btn::after {
-  border: none;
 }
 
 .section-header {

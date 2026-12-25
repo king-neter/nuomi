@@ -6,12 +6,15 @@ import { useAuthStore } from '@/stores/auth';
 import { useBusinessContextStore } from '@/stores/business';
 import { useDashboardStore } from '@/stores/dashboard';
 import { useMenuStore } from '@/stores/menu';
+import { useTabBarStore } from '@/stores/tabbar';
+import CustomTabBar from '@/components/CustomTabBar.vue';
 import { formatDateTime } from '@/utils/display';
 
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
 const dashboardStore = useDashboardStore();
 const businessCtx = useBusinessContextStore();
+const tabBarStore = useTabBarStore();
 
 const canReview = computed(() => authStore.canReviewDaily);
 
@@ -29,7 +32,7 @@ function openMyRecords(): void {
 }
 
 function openReport(): void {
-  uni.navigateTo({ url: '/pages/report/index' });
+  uni.switchTab({ url: '/pages/report/index' });
 }
 
 function openReview(): void {
@@ -53,6 +56,7 @@ const statusLabel = computed(() => {
 });
 
 onShow(() => {
+  tabBarStore.setActivePath('/pages/user/index');
   authStore.hydrateFromStorage();
   if (authStore.isAuthenticated) {
     void authStore.refreshProfile();
@@ -258,6 +262,7 @@ function handleLogout(): void {
       </view>
     </template>
 
+    <CustomTabBar active-path="/pages/user/index" />
   </view>
 </template>
 
