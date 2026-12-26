@@ -3,6 +3,7 @@
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
+use axum::response::{IntoResponse, Response};
 use business::application::{
     AdjustmentItemDto, AdjustmentListResponse, BusinessService, CorrectionResponse, CreateDailyCmd,
     DailyListResponse, DailyRecordDto, ReviewRecordDto, StoreListResponse, UpdateDailyCmd,
@@ -10,13 +11,46 @@ use business::application::{
 use business::calc::DailyRawInput;
 use chrono::{Duration, Utc};
 use common::AppError;
-use http::HeaderMap;
+use http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_TYPE};
+use http::{HeaderMap, HeaderValue, StatusCode};
 use serde::Deserialize;
 use uuid::Uuid;
 use workflow::domain::ReviewAction;
 
+use crate::routes::daily_export::{build_dailies_workbook, build_export_filename};
 use crate::security::AuthUser;
 use crate::state::AppState;
+
+const EXPORT_PAGE_SIZE: u64 = 100;
+const EXPORT_MAX_ROWS: usize = 5000;
+
+fn scoped_owner_for_daily_list(auth_user: &AuthUser) -> Option<Uuid> {
+    let can_view_store = auth_user.has_permission("business:daily:approve")
+        || auth_user.has_permission("business:report:monthly")
+        || auth_user.role_codes.iter().any(|r| {
+            r == "SUPER_ADMIN" || r == "STORE_ADMIN" || r == "STORE_MANAGER" || r == "FINANCE"
+        });
+    if can_view_store {
+        None
+    } else {
+        Some(auth_user.id)
+    }
+}
+
+fn encode_rfc5987(input: &str) -> String {
+    let mut out = String::with_capacity(input.len() * 3);
+    for byte in input.bytes() {
+        let is_unreserved = byte.is_ascii_alphanumeric()
+            || matches!(byte, b'-' | b'_' | b'.' | b'~');
+        if is_unreserved {
+            out.push(byte as char);
+        } else {
+            out.push('%');
+            out.push_str(&format!("{byte:02X}"));
+        }
+    }
+    out
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -74,17 +108,7 @@ pub async fn list_dailies(
         "business:report:monthly",
     ])?;
     let db = state.require_db(auth_user.request_id.clone())?;
-    // 简单数据范围约束：仅有 SELF 且无审核/报表权限时只看本人记录
-    let can_view_store = auth_user.has_permission("business:daily:approve")
-        || auth_user.has_permission("business:report:monthly")
-        || auth_user.role_codes.iter().any(|r| {
-            r == "SUPER_ADMIN" || r == "STORE_ADMIN" || r == "STORE_MANAGER" || r == "FINANCE"
-        });
-    let scoped_owner = if can_view_store {
-        None
-    } else {
-        Some(auth_user.id)
-    };
+    let scoped_owner = scoped_owner_for_daily_list(&auth_user);
     Ok(Json(
         BusinessService::list_dailies_scoped(
             db,
@@ -98,6 +122,77 @@ pub async fn list_dailies(
         )
         .await?,
     ))
+}
+
+pub async fn export_dailies(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    Query(query): Query<DailyListQuery>,
+) -> Result<Response, AppError> {
+    auth_user.require_any_permission(&[
+        "business:daily:list",
+        "business:daily:approve",
+        "business:report:daily",
+        "business:report:monthly",
+    ])?;
+    let db = state.require_db(auth_user.request_id.clone())?;
+    let scoped_owner = scoped_owner_for_daily_list(&auth_user);
+
+    let mut all_rows: Vec<DailyRecordDto> = Vec::new();
+    let mut page: u64 = 1;
+    loop {
+        let resp = BusinessService::list_dailies_scoped(
+            db,
+            query.month.as_deref(),
+            query.status.as_deref(),
+            query.store_id,
+            page,
+            EXPORT_PAGE_SIZE,
+            auth_user.request_id.clone(),
+            scoped_owner,
+        )
+        .await?;
+        let fetched_len = resp.items.len();
+        all_rows.extend(resp.items);
+        if all_rows.len() >= EXPORT_MAX_ROWS
+            || fetched_len == 0
+            || (all_rows.len() as i64) >= resp.total
+        {
+            break;
+        }
+        page += 1;
+    }
+
+    if all_rows.len() > EXPORT_MAX_ROWS {
+        all_rows.truncate(EXPORT_MAX_ROWS);
+    }
+    all_rows.sort_by(|a, b| a.business_date.cmp(&b.business_date));
+
+    let bytes = build_dailies_workbook(&all_rows, query.month.as_deref(), query.status.as_deref())
+        .map_err(|_| AppError::Internal {
+            request_id: auth_user.request_id.clone(),
+        })?;
+
+    let (ascii_name, cn_name) =
+        build_export_filename(query.month.as_deref(), query.status.as_deref());
+    let disposition = format!(
+        "attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{}",
+        encode_rfc5987(&cn_name)
+    );
+
+    let mut response = (StatusCode::OK, bytes).into_response();
+    let headers = response.headers_mut();
+    headers.insert(
+        CONTENT_TYPE,
+        HeaderValue::from_static(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+    );
+    if let Ok(val) = HeaderValue::from_str(&disposition) {
+        headers.insert(CONTENT_DISPOSITION, val);
+    }
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(response)
 }
 
 pub async fn get_daily(

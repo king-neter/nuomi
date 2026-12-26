@@ -187,3 +187,91 @@ export async function apiRequest<T>(
 ): Promise<T> {
   return executeRequest<T>(path, options, false);
 }
+
+export interface ApiDownloadResult {
+  blob: Blob;
+  filename: string | null;
+}
+
+function parseContentDispositionFilename(header: string | null): string | null {
+  if (!header) {
+    return null;
+  }
+  const utf8Match = header.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const asciiMatch = header.match(/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i);
+  return (asciiMatch?.[1] ?? asciiMatch?.[2] ?? '').trim() || null;
+}
+
+async function executeDownload(
+  path: string,
+  options: ApiRequestOptions,
+  isRetry: boolean,
+  overrideToken?: string,
+): Promise<ApiDownloadResult> {
+  const { skipAuth = false, skipAuthRefresh = false, ...init } = options;
+  const normalizedUrl = buildApiUrl(path);
+  const headers = new Headers(init.headers);
+
+  if (!headers.has('Accept')) {
+    headers.set(
+      'Accept',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json',
+    );
+  }
+  if (!headers.has('X-Client-Type')) {
+    headers.set('X-Client-Type', 'ADMIN_WEB');
+  }
+  if (!headers.has('X-Device-Info')) {
+    const deviceInfo = buildAdminDeviceInfoHeader();
+    if (deviceInfo) {
+      headers.set('X-Device-Info', deviceInfo);
+    }
+  }
+  if (!skipAuth) {
+    const token = overrideToken ?? authHandlers?.getAccessToken() ?? null;
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+  }
+
+  const response = await fetch(normalizedUrl, {
+    ...init,
+    method: init.method ?? 'POST',
+    headers,
+    credentials: 'include',
+  });
+
+  if (response.status === 401 && shouldAttemptRefresh(normalizedUrl, { skipAuth, skipAuthRefresh }, isRetry)) {
+    const handlers = authHandlers;
+    if (handlers) {
+      const nextToken = await runSingleRefresh(handlers);
+      if (nextToken) {
+        return executeDownload(path, options, true, nextToken);
+      }
+      handlers.onAuthFailed();
+    }
+  }
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+
+  return {
+    blob: await response.blob(),
+    filename: parseContentDispositionFilename(response.headers.get('content-disposition')),
+  };
+}
+
+export async function apiDownload(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<ApiDownloadResult> {
+  return executeDownload(path, options, false);
+}

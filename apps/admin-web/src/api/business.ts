@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiDownload, apiRequest, type ApiDownloadResult } from './client';
 import type { PaginatedResponse } from './types';
 
 export type DailyStatus =
@@ -241,6 +241,20 @@ export function fetchDailies(
   query.set('page', String(params.page ?? 1));
   query.set('pageSize', String(params.pageSize ?? 31));
   return apiRequest<PaginatedResponse<DailyRecordDto>>(`/business/dailies/list?${query.toString()}`);
+}
+
+export function exportDailiesExcel(
+  params: { month?: string; status?: string } = {},
+): Promise<ApiDownloadResult> {
+  const query = new URLSearchParams();
+  if (params.month) {
+    query.set('month', params.month);
+  }
+  if (params.status) {
+    query.set('status', params.status);
+  }
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  return apiDownload(`/business/dailies/export${suffix}`, { method: 'POST' });
 }
 
 export function fetchDailyDetail(id: string): Promise<DailyRecordDto> {

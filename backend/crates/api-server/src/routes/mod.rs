@@ -13,6 +13,7 @@ use crate::state::AppState;
 pub mod audits;
 pub mod auth;
 pub mod business;
+pub mod daily_export;
 pub mod dashboard;
 pub mod dicts;
 pub mod health;
@@ -133,6 +134,7 @@ pub fn business_v1_router() -> Router<AppState> {
         .route("/stores", post(business::list_stores))
         .route("/dashboard/summary", post(dashboard::get_dashboard_summary))
         .route("/business/dailies/list", post(business::list_dailies))
+        .route("/business/dailies/export", post(business::export_dailies))
         .route("/business/dailies/create", post(business::create_daily))
         .route("/business/dailies/{id}/detail", post(business::get_daily))
         .route(

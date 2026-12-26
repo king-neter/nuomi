@@ -425,6 +425,7 @@ fn derive_action_and_resource(
         ["stores"] => ("查询门店列表".to_owned(), None),
         ["dashboard", "summary"] => ("查询工作台概览数据".to_owned(), None),
         ["business", "dailies", "list"] => ("查询营业日报列表".to_owned(), None),
+        ["business", "dailies", "export"] => ("导出营业日报 Excel".to_owned(), None),
         ["business", "dailies", "create"] => {
             let id = resp_id.or_else(|| pick_json_str(request_params, &["businessDate"]));
             (format_with_id("新增营业日报", id, "数据"), id)

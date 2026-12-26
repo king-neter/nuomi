@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  DownloadOutlined,
   EditOutlined,
   EyeOutlined,
   LockOutlined,
@@ -33,6 +34,7 @@ import type { ColumnsType } from 'antd/es/table';
 import {
   createDaily,
   createDailyCorrection,
+  exportDailiesExcel,
   fetchDailies,
   fetchDailyDetail,
   fetchStores,
@@ -116,6 +118,7 @@ export function DailiesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const [stores, setStores] = useState<StoreItem[]>([]);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -287,6 +290,29 @@ export function DailiesPage() {
       message.error(getErrorMessage(err, editingRecord ? '更新营业日报失败' : '创建营业日报失败'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    try {
+      const { blob, filename } = await exportDailiesExcel({
+        month,
+        status: statusFilter || undefined,
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename || `营业日报_${month}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      message.success('营业日报 Excel 已导出');
+    } catch (err) {
+      message.error(getErrorMessage(err, '导出营业日报 Excel 失败'));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -608,6 +634,13 @@ export function DailiesPage() {
             onClick={() => void loadDailies(month, statusFilter, page, pageSize)}
           >
             刷新
+          </Button>
+          <Button
+            icon={<DownloadOutlined />}
+            loading={exporting}
+            onClick={() => void handleExportExcel()}
+          >
+            导出 Excel
           </Button>
           {canCreate && (
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreateDrawer}>
