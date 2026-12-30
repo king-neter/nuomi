@@ -107,17 +107,24 @@ export function DailyDetailContent({ record }: DailyDetailContentProps) {
             { key: 'occupancyRate', label: '上座率', children: <span className="tabular">{formatPercent(calculated.occupancyRate)}</span> },
             { key: 'revenuePerSeat', label: '机效（单机营收）', children: <MoneyText value={calculated.revenuePerSeat} /> },
             {
+              key: 'electricityPerSeatDay',
+              label: '日单机用电',
+              children: calculated.electricityPerSeatDay
+                ? <span className="tabular">{formatPlainDecimal(calculated.electricityPerSeatDay, 2)} 度/台/天</span>
+                : '-',
+            },
+            {
               key: 'electricityPerSeatHour',
-              label: '单机时耗电',
+              label: '单位时长用电',
               children: calculated.electricityPerSeatHour
-                ? <span className="tabular">{formatPlainDecimal(calculated.electricityPerSeatHour, 4)} 度/机·时</span>
+                ? <span className="tabular">{formatPlainDecimal(calculated.electricityPerSeatHour, 4)} 度/时</span>
                 : '-',
             },
           ]}
         />
       </Card>
 
-      <Card size="small" title="原始录入明细（22 项）">
+      <Card size="small" title="原始录入明细（25 项）">
         <Space orientation="vertical" size="small" style={{ width: '100%' }}>
           {DAILY_INPUT_GROUPS.map((group) => (
             <div key={group.key}>

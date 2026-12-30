@@ -41,6 +41,7 @@ function makeRecord(): DailyRecordDto {
       avgSpendPerPerson: '0.00',
       occupancyRate: '0.0000',
       revenuePerSeat: '0.00',
+      electricityPerSeatDay: null,
       electricityPerSeatHour: null,
     },
     reviews: [

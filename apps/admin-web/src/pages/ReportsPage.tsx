@@ -7,6 +7,7 @@ import {
   Col,
   Empty,
   Row,
+  Select,
   Space,
   Spin,
   Statistic,
@@ -18,8 +19,10 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import {
   fetchMonthlyReport,
+  fetchStores,
   type DailyRecordDto,
   type MonthlyReportResponse,
+  type StoreItem,
 } from '../api/business';
 import { MoneyText } from '../components/MoneyText';
 import { MonthSelector } from '../components/MonthSelector';
@@ -43,11 +46,32 @@ export function ReportsPage() {
     hasPermission(PERMISSIONS.BUSINESS_REPORT_MONTHLY);
 
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
+  const [stores, setStores] = useState<StoreItem[]>([]);
+  const [storeId, setStoreId] = useState<string | undefined>(undefined);
   const [report, setReport] = useState<MonthlyReportResponse | null>(null);
   const [loading, setLoading] = useState(canViewReports);
   const [error, setError] = useState<string | null>(null);
 
-  const loadReport = useCallback(async (targetMonth: string) => {
+  useEffect(() => {
+    if (!canViewReports) {
+      return;
+    }
+    let active = true;
+    fetchStores()
+      .then((res) => {
+        if (active) {
+          setStores(res.items);
+        }
+      })
+      .catch(() => {
+        // 门店下拉加载失败时不阻塞报表查询（后端默认首店）
+      });
+    return () => {
+      active = false;
+    };
+  }, [canViewReports]);
+
+  const loadReport = useCallback(async (targetMonth: string, targetStoreId?: string) => {
     if (!canViewReports) {
       setLoading(false);
       return;
@@ -55,7 +79,7 @@ export function ReportsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchMonthlyReport(targetMonth);
+      const res = await fetchMonthlyReport(targetMonth, targetStoreId);
       setReport(res);
     } catch (err) {
       setError(getErrorMessage(err, '获取经营月报失败'));
@@ -69,7 +93,7 @@ export function ReportsPage() {
       return;
     }
     let active = true;
-    fetchMonthlyReport(month)
+    fetchMonthlyReport(month, storeId)
       .then((res) => {
         if (!active) {
           return;
@@ -90,7 +114,7 @@ export function ReportsPage() {
     return () => {
       active = false;
     };
-  }, [month, canViewReports]);
+  }, [month, storeId, canViewReports]);
 
   const columns: ColumnsType<DailyRecordDto> = useMemo(
     () => [
@@ -217,51 +241,75 @@ export function ReportsPage() {
             render: (_, r) => <MoneyText value={r.input.homemadeGoods} currency={false} />,
           },
           {
-            title: '常规小计',
+            title: '炸食盖浇饭',
+            key: 'friedRiceBowls',
+            align: 'right',
+            width: 96,
+            onHeaderCell: () => ({ className: 'grp-goods' }),
+            render: (_, r) => <MoneyText value={r.input.friedRiceBowls} currency={false} />,
+          },
+          {
+            title: '雪糕',
+            key: 'iceCream',
+            align: 'right',
+            width: 78,
+            onHeaderCell: () => ({ className: 'grp-goods' }),
+            render: (_, r) => <MoneyText value={r.input.iceCream} currency={false} />,
+          },
+          {
+            title: '跑腿香烟代购',
+            key: 'errandCigaretteBetelnut',
+            align: 'right',
+            width: 102,
+            onHeaderCell: () => ({ className: 'grp-goods' }),
+            render: (_, r) => <MoneyText value={r.input.errandCigaretteBetelnut} currency={false} />,
+          },
+          {
+            title: '水吧（含茶叶）',
+            key: 'waterBarTea',
+            align: 'right',
+            width: 108,
+            onHeaderCell: () => ({ className: 'grp-goods' }),
+            render: (_, r) => <MoneyText value={r.input.waterBarTea} currency={false} />,
+          },
+          {
+            title: '商品兑奖',
+            key: 'goodsPrize',
+            align: 'right',
+            width: 88,
+            onHeaderCell: () => ({ className: 'grp-goods' }),
+            render: (_, r) => <MoneyText value={r.input.goodsPrize} currency={false} />,
+          },
+          {
+            title: '商品卡券抵扣',
+            key: 'goodsVoucherDeduction',
+            align: 'right',
+            width: 104,
+            onHeaderCell: () => ({ className: 'grp-goods' }),
+            render: (_, r) => <MoneyText value={r.input.goodsVoucherDeduction} currency={false} />,
+          },
+          {
+            title: '普通商品总额',
             key: 'normalGoodsTotal',
             align: 'right',
-            width: 92,
+            width: 104,
             className: 'col-subtotal',
             onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.calculated.normalGoodsTotal} currency={false} strong />,
           },
           {
-            title: '跑腿/烟/槟榔',
-            key: 'errandCigaretteBetelnut',
-            align: 'right',
-            width: 98,
-            onHeaderCell: () => ({ className: 'grp-goods' }),
-            render: (_, r) => <MoneyText value={r.input.errandCigaretteBetelnut} currency={false} />,
-          },
-          {
-            title: '粉/面/米线',
-            key: 'riceNoodles',
+            title: '自选外设',
+            key: 'customPeripherals',
             align: 'right',
             width: 88,
             onHeaderCell: () => ({ className: 'grp-goods' }),
-            render: (_, r) => <MoneyText value={r.input.riceNoodles} currency={false} />,
+            render: (_, r) => <MoneyText value={r.input.customPeripherals} currency={false} />,
           },
           {
-            title: '茶水',
-            key: 'teaWater',
-            align: 'right',
-            width: 78,
-            onHeaderCell: () => ({ className: 'grp-goods' }),
-            render: (_, r) => <MoneyText value={r.input.teaWater} currency={false} />,
-          },
-          {
-            title: '奖品/停车券',
-            key: 'prizeParkingVoucher',
-            align: 'right',
-            width: 94,
-            onHeaderCell: () => ({ className: 'grp-goods' }),
-            render: (_, r) => <MoneyText value={r.input.prizeParkingVoucher} currency={false} />,
-          },
-          {
-            title: '商品合计',
+            title: '商品总收入',
             key: 'goodsTotal',
             align: 'right',
-            width: 96,
+            width: 98,
             className: 'col-subtotal',
             onHeaderCell: () => ({ className: 'grp-goods' }),
             render: (_, r) => <MoneyText value={r.calculated.goodsTotal} currency={false} strong />,
@@ -455,8 +503,19 @@ export function ReportsPage() {
           </Tag>
         )}
         <Space wrap>
+          {stores.length > 0 && (
+            <Select
+              value={storeId ?? stores[0]?.id}
+              style={{ minWidth: 200 }}
+              options={stores.map((s) => ({
+                label: `${s.storeName}（${s.seatCount}座）`,
+                value: s.id,
+              }))}
+              onChange={(next) => setStoreId(next)}
+            />
+          )}
           <MonthSelector value={month} onChange={setMonth} />
-          <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void loadReport(month)}>
+          <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void loadReport(month, storeId)}>
             刷新
           </Button>
         </Space>
@@ -629,72 +688,81 @@ export function ReportsPage() {
                       <MoneyText value={totals.homemadeGoods} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={12} align="right">
-                      <MoneyText value={totals.normalGoodsTotal} currency={false} strong />
+                      <MoneyText value={totals.friedRiceBowls} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={13} align="right">
-                      <MoneyText value={totals.errandCigaretteBetelnut} currency={false} strong />
+                      <MoneyText value={totals.iceCream} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={14} align="right">
-                      <MoneyText value={totals.riceNoodles} currency={false} strong />
+                      <MoneyText value={totals.errandCigaretteBetelnut} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={15} align="right">
-                      <MoneyText value={totals.teaWater} currency={false} strong />
+                      <MoneyText value={totals.waterBarTea} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={16} align="right">
-                      <MoneyText value={totals.prizeParkingVoucher} currency={false} strong />
+                      <MoneyText value={totals.goodsPrize} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={17} align="right">
-                      <MoneyText value={totals.goodsTotal} currency={false} strong />
+                      <MoneyText value={totals.goodsVoucherDeduction} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={18} align="right">
-                      <MoneyText value={totals.totalRevenue} currency={false} strong />
+                      <MoneyText value={totals.normalGoodsTotal} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={19} align="right">
-                      <MoneyText value={totals.voucherGiftAmount} currency={false} strong />
+                      <MoneyText value={totals.customPeripherals} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={20} align="right">
-                      <MoneyText value={totals.thirdPartyTotal} currency={false} strong />
+                      <MoneyText value={totals.goodsTotal} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={21} align="right">
-                      <MoneyText value={totals.cashShouldDeposit} currency={false} strong />
+                      <MoneyText value={totals.totalRevenue} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={22} align="right">
-                      <MoneyText value={totals.bossReward} currency={false} strong />
+                      <MoneyText value={totals.voucherGiftAmount} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={23} align="right">
-                      <MoneyText value={totals.rechargeGift} currency={false} strong />
+                      <MoneyText value={totals.thirdPartyTotal} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={24} align="right">
-                      <MoneyText value={totals.netFeeGrandTotal} currency={false} strong />
+                      <MoneyText value={totals.cashShouldDeposit} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={25} align="right">
-                      <MoneyText value={totals.netFeeConsumption} currency={false} strong />
+                      <MoneyText value={totals.bossReward} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={26} align="right">
-                      {formatInteger(totals.onlineCount)}
+                      <MoneyText value={totals.rechargeGift} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={27} align="right">
-                      {formatPlainDecimal(totals.onlineDuration)}
+                      <MoneyText value={totals.netFeeGrandTotal} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={28} align="right">
-                      {formatInteger(totals.drinkCups)}
+                      <MoneyText value={totals.netFeeConsumption} currency={false} strong />
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={29} align="right">
-                      {formatInteger(totals.newMembers)}
+                      {formatInteger(totals.onlineCount)}
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={30} align="right">
-                      {formatPercent(totals.orderRate)}
+                      {formatPlainDecimal(totals.onlineDuration)}
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={31} align="right">
-                      {formatPlainDecimal(totals.avgDuration)}
+                      {formatInteger(totals.drinkCups)}
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={32} align="right">
-                      <MoneyText value={totals.avgSpendPerPerson} currency={false} strong />
+                      {formatInteger(totals.newMembers)}
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={33} align="right">
-                      {formatPercent(totals.avgOccupancyRate)}
+                      {formatPercent(totals.orderRate)}
                     </Table.Summary.Cell>
                     <Table.Summary.Cell index={34} align="right">
+                      {formatPlainDecimal(totals.avgDuration)}
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={35} align="right">
+                      <MoneyText value={totals.avgSpendPerPerson} currency={false} strong />
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={36} align="right">
+                      {formatPercent(totals.avgOccupancyRate)}
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={37} align="right">
                       <MoneyText value={totals.avgRevenuePerSeat} currency={false} strong />
                     </Table.Summary.Cell>
                   </Table.Summary.Row>

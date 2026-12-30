@@ -10,6 +10,10 @@ pub struct Model {
     pub address: Option<String>,
     pub status: i16,
     pub seat_count: i32,
+    pub daily_open_hours: i16,
+    pub meter_multiplier: Decimal,
+    pub electricity_unit_price: Decimal,
+    pub ota_commission_rate: Decimal,
     pub created_at: DateTimeUtc,
     pub updated_at: DateTimeUtc,
 }

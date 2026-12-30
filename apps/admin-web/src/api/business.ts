@@ -16,6 +16,10 @@ export interface StoreItem {
   storeCode: string;
   storeName: string;
   seatCount: number;
+  dailyOpenHours: number;
+  meterMultiplier: string;
+  electricityUnitPrice: string;
+  otaCommissionRate: string;
   status: number | string;
 }
 
@@ -32,10 +36,13 @@ export interface DailyRawInputDto {
   snacks: string;
   fridgeDrinks: string;
   homemadeGoods: string;
+  friedRiceBowls: string;
+  iceCream: string;
   errandCigaretteBetelnut: string;
-  riceNoodles: string;
-  teaWater: string;
-  prizeParkingVoucher: string;
+  waterBarTea: string;
+  goodsPrize: string;
+  goodsVoucherDeduction: string;
+  customPeripherals: string;
   voucherGiftAmount: string;
   thirdPartyTotal: string;
   bossReward: string;
@@ -62,6 +69,7 @@ export interface DailyCalculatedDto {
   avgSpendPerPerson: string;
   occupancyRate: string;
   revenuePerSeat: string;
+  electricityPerSeatDay: string | null;
   electricityPerSeatHour: string | null;
 }
 
@@ -103,6 +111,7 @@ export interface DailyRecordDto {
 export interface FetchDailiesParams {
   month?: string;
   status?: string;
+  storeId?: string;
   page?: number;
   pageSize?: number;
 }
@@ -156,11 +165,14 @@ export interface MonthlyTotalsDto {
   snacks: string;
   fridgeDrinks: string;
   homemadeGoods: string;
-  normalGoodsTotal: string;
+  friedRiceBowls: string;
+  iceCream: string;
   errandCigaretteBetelnut: string;
-  riceNoodles: string;
-  teaWater: string;
-  prizeParkingVoucher: string;
+  waterBarTea: string;
+  goodsPrize: string;
+  goodsVoucherDeduction: string;
+  customPeripherals: string;
+  normalGoodsTotal: string;
   goodsTotal: string;
   totalRevenue: string;
   voucherGiftAmount: string;
@@ -174,6 +186,9 @@ export interface MonthlyTotalsDto {
   onlineDuration: string;
   drinkCups: number;
   newMembers: number;
+  electricityUsage: string;
+  electricityPerSeatDay: string;
+  electricityPerSeatHour: string;
   orderRate: string;
   avgDuration: string;
   avgSpendPerPerson: string;
@@ -203,6 +218,7 @@ export interface OverviewTrendItem {
 
 export interface OverviewReportResponse {
   month: string;
+  storeId: string | null;
   storeName: string;
   seatCount: number;
   approvedDays: number;
@@ -215,6 +231,8 @@ export interface OverviewReportResponse {
   onlineCount: number;
   onlineDuration: string;
   newMembers: number;
+  electricityUsage: string;
+  avgElectricityPerSeatDay: string;
   avgOrderRate: string;
   avgDuration: string;
   avgSpendPerPerson: string;
@@ -238,13 +256,16 @@ export function fetchDailies(
   if (params.status) {
     query.set('status', params.status);
   }
+  if (params.storeId) {
+    query.set('storeId', params.storeId);
+  }
   query.set('page', String(params.page ?? 1));
   query.set('pageSize', String(params.pageSize ?? 31));
   return apiRequest<PaginatedResponse<DailyRecordDto>>(`/business/dailies/list?${query.toString()}`);
 }
 
 export function exportDailiesExcel(
-  params: { month?: string; status?: string } = {},
+  params: { month?: string; status?: string; storeId?: string } = {},
 ): Promise<ApiDownloadResult> {
   const query = new URLSearchParams();
   if (params.month) {
@@ -252,6 +273,9 @@ export function exportDailiesExcel(
   }
   if (params.status) {
     query.set('status', params.status);
+  }
+  if (params.storeId) {
+    query.set('storeId', params.storeId);
   }
   const suffix = query.toString() ? `?${query.toString()}` : '';
   return apiDownload(`/business/dailies/export${suffix}`, { method: 'POST' });
@@ -388,12 +412,18 @@ export function rejectCorrection(id: string, reason: string): Promise<Adjustment
   );
 }
 
-export function fetchMonthlyReport(month: string): Promise<MonthlyReportResponse> {
+export function fetchMonthlyReport(month: string, storeId?: string): Promise<MonthlyReportResponse> {
   const query = new URLSearchParams({ month });
+  if (storeId) {
+    query.set('storeId', storeId);
+  }
   return apiRequest<MonthlyReportResponse>(`/reports/monthly?${query.toString()}`);
 }
 
-export function fetchOverviewReport(month: string): Promise<OverviewReportResponse> {
+export function fetchOverviewReport(month: string, storeId?: string): Promise<OverviewReportResponse> {
   const query = new URLSearchParams({ month });
+  if (storeId) {
+    query.set('storeId', storeId);
+  }
   return apiRequest<OverviewReportResponse>(`/reports/overview?${query.toString()}`);
 }

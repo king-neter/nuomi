@@ -17,6 +17,10 @@ export interface StoreDto {
   storeCode: string;
   storeName: string;
   seatCount: number;
+  dailyOpenHours?: number;
+  meterMultiplier?: string;
+  electricityUnitPrice?: string;
+  otaCommissionRate?: string;
   status: number | string;
 }
 
@@ -33,10 +37,13 @@ export interface DailyRawInputDto {
   snacks: string;
   fridgeDrinks: string;
   homemadeGoods: string;
+  friedRiceBowls: string;
+  iceCream: string;
   errandCigaretteBetelnut: string;
-  riceNoodles: string;
-  teaWater: string;
-  prizeParkingVoucher: string;
+  waterBarTea: string;
+  goodsPrize: string;
+  goodsVoucherDeduction: string;
+  customPeripherals: string;
   voucherGiftAmount: string;
   thirdPartyTotal: string;
   bossReward: string;
@@ -63,6 +70,7 @@ export interface DailyCalculatedDto {
   avgSpendPerPerson: string;
   occupancyRate: string;
   revenuePerSeat: string;
+  electricityPerSeatDay?: string | null;
   electricityPerSeatHour: string | null;
 }
 

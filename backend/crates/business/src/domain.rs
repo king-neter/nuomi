@@ -43,16 +43,16 @@ fn ensure_int_field(label: &str, value: i32) -> Result<(), String> {
     Ok(())
 }
 
-/// 校验营业日报 22 项原始录入数据（与前端 / 数据库 CHECK 约束保持同一套规则）。
+/// 校验营业日报 25 项原始录入数据（与前端 / 数据库 CHECK 约束保持同一套规则）。
 ///
 /// 规则：
-/// - 仅「网费收入现金」允许负数/零/正数，其余 16 个金额字段必须非负；
+/// - 「网费收入现金」与「商品卡券抵扣」允许负数/零/正数，其余 18 个金额字段必须非负；
 /// - 金额最多 2 位小数，绝对值须小于 10^12（`NUMERIC(14,2)`）；
 /// - 上机时长与用电量绝对值须小于 10^10（`NUMERIC(12,2)`）；
 /// - 上机人次、饮品杯数、新增会员必须为非负整数；
 /// - 用电量允许为空（未抄表）。
 pub fn validate_raw_input(input: &DailyRawInput) -> Result<(), BusinessDomainError> {
-    let money_fields: [(&str, Decimal, bool); 17] = [
+    let money_fields: [(&str, Decimal, bool); 20] = [
         ("网费收入三方", input.net_fee_third_party, false),
         ("网费收入现金", input.net_fee_cash, true),
         ("美团", input.meituan_amount, false),
@@ -61,15 +61,18 @@ pub fn validate_raw_input(input: &DailyRawInput) -> Result<(), BusinessDomainErr
         ("零食小吃", input.snacks, false),
         ("冰箱饮料", input.fridge_drinks, false),
         ("自制商品", input.homemade_goods, false),
-        ("跑腿香烟槟榔", input.errand_cigarette_betelnut, false),
-        ("盖浇饭面条", input.rice_noodles, false),
-        ("清香茶水", input.tea_water, false),
-        ("中奖兑换停车卷", input.prize_parking_voucher, false),
-        ("抵用券/赠送", input.voucher_gift_amount, false),
-        ("第三方总额", input.third_party_total, false),
-        ("老板奖励", input.boss_reward, false),
+        ("炸食盖浇饭", input.fried_rice_bowls, false),
+        ("雪糕", input.ice_cream, false),
+        ("跑腿香烟代购", input.errand_cigarette_betelnut, false),
+        ("水吧（含茶叶）", input.water_bar_tea, false),
+        ("商品兑奖", input.goods_prize, false),
+        ("商品卡券抵扣", input.goods_voucher_deduction, true),
+        ("自选外设", input.custom_peripherals, false),
+        ("卡券赠送金额", input.voucher_gift_amount, false),
+        ("三方合计", input.third_party_total, false),
+        ("BOSS奖励", input.boss_reward, false),
         ("充值赠送", input.recharge_gift, false),
-        ("网费消费", input.net_fee_consumption, false),
+        ("网费消耗", input.net_fee_consumption, false),
     ];
     for (label, value, allow_negative) in money_fields {
         if let Err(reason) = ensure_decimal_field(label, value, allow_negative, money_abs_limit()) {
@@ -430,10 +433,13 @@ mod tests {
             snacks: money("2.50"),
             fridge_drinks: money("3.50"),
             homemade_goods: money("4.50"),
+            fried_rice_bowls: money("6.50"),
+            ice_cream: money("1.50"),
             errand_cigarette_betelnut: money("5.50"),
-            rice_noodles: money("6.50"),
-            tea_water: money("7.50"),
-            prize_parking_voucher: money("8.50"),
+            water_bar_tea: money("7.50"),
+            goods_prize: money("8.50"),
+            goods_voucher_deduction: money("-12.50"),
+            custom_peripherals: money("3.50"),
             voucher_gift_amount: money("9.50"),
             third_party_total: money("10.50"),
             boss_reward: money("11.50"),

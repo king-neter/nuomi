@@ -90,13 +90,14 @@ const previewTotals = computed(() => {
     parsePreviewNumber(f.noodleSausageTissue) +
     parsePreviewNumber(f.snacks) +
     parsePreviewNumber(f.fridgeDrinks) +
-    parsePreviewNumber(f.homemadeGoods);
-  const goodsTotal =
-    normalGoodsTotal +
+    parsePreviewNumber(f.homemadeGoods) +
+    parsePreviewNumber(f.friedRiceBowls) +
+    parsePreviewNumber(f.iceCream) +
     parsePreviewNumber(f.errandCigaretteBetelnut) +
-    parsePreviewNumber(f.riceNoodles) +
-    parsePreviewNumber(f.teaWater) +
-    parsePreviewNumber(f.prizeParkingVoucher);
+    parsePreviewNumber(f.waterBarTea) +
+    parsePreviewNumber(f.goodsPrize) +
+    parsePreviewNumber(f.goodsVoucherDeduction);
+  const goodsTotal = normalGoodsTotal + parsePreviewNumber(f.customPeripherals);
 
   const totalRevenue = netFeeTotal + goodsTotal;
   const cashShouldDeposit = totalRevenue - onlineGroupTotal - parsePreviewNumber(f.thirdPartyTotal);

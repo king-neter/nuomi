@@ -20,8 +20,8 @@ function buildMockRecord(overrides?: {
   return {
     id: 'd-1',
     storeId: 's-1',
-    storeName: '乐活街店',
-    seatCount: 80,
+    storeName: '糯米电竞合肥高铁西站店',
+    seatCount: 87,
     businessDate: '2026-02-01',
     status: 'PENDING_REVIEW',
     version: 1,
@@ -52,6 +52,7 @@ function buildMockRecord(overrides?: {
       avgSpendPerPerson: '38.00',
       occupancyRate: '0.6306',
       revenuePerSeat: '4.75',
+      electricityPerSeatDay: null,
       electricityPerSeatHour: null,
     },
     reviews: [],
@@ -92,12 +93,14 @@ describe('business formatting helpers', () => {
 });
 
 describe('business daily input schema and validation', () => {
-  it('contains all 22 DailyRawInputDto fields across 4 groups', () => {
+  it('contains all 25 DailyRawInputDto fields across 4 groups', () => {
     const allFields = DAILY_INPUT_GROUPS.flatMap((g) => g.fields);
-    expect(allFields).toHaveLength(22);
-    expect(new Set(allFields.map((f) => f.name)).size).toBe(22);
+    expect(allFields).toHaveLength(25);
+    expect(new Set(allFields.map((f) => f.name)).size).toBe(25);
     const cashField = allFields.find((f) => f.name === 'netFeeCash');
     expect(cashField?.allowNegative).toBe(true);
+    const deductionField = allFields.find((f) => f.name === 'goodsVoucherDeduction');
+    expect(deductionField?.allowNegative).toBe(true);
   });
 
   it('validates signed and non-negative decimal inputs', async () => {

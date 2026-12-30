@@ -16,7 +16,7 @@ use workflow::domain::{
     ensure_can_request_adjustment,
 };
 
-use crate::calc::{DailyCalculated, DailyRawInput, calculate_daily};
+use crate::calc::{DailyCalculated, DailyRawInput, calculate_daily_with_hours};
 use crate::domain::{
     DailyRecordStatus, HistoricalVerificationStatus, ReportInclusionInput,
     is_eligible_for_formal_report, validate_raw_input,
@@ -30,6 +30,10 @@ pub struct StoreItemDto {
     pub store_code: String,
     pub store_name: String,
     pub seat_count: i32,
+    pub daily_open_hours: i16,
+    pub meter_multiplier: Decimal,
+    pub electricity_unit_price: Decimal,
+    pub ota_commission_rate: Decimal,
     pub status: i16,
 }
 
@@ -183,11 +187,14 @@ pub struct MonthlyTotalsDto {
     pub snacks: Decimal,
     pub fridge_drinks: Decimal,
     pub homemade_goods: Decimal,
-    pub normal_goods_total: Decimal,
+    pub fried_rice_bowls: Decimal,
+    pub ice_cream: Decimal,
     pub errand_cigarette_betelnut: Decimal,
-    pub rice_noodles: Decimal,
-    pub tea_water: Decimal,
-    pub prize_parking_voucher: Decimal,
+    pub water_bar_tea: Decimal,
+    pub goods_prize: Decimal,
+    pub goods_voucher_deduction: Decimal,
+    pub custom_peripherals: Decimal,
+    pub normal_goods_total: Decimal,
     pub goods_total: Decimal,
     pub total_revenue: Decimal,
     pub voucher_gift_amount: Decimal,
@@ -201,6 +208,9 @@ pub struct MonthlyTotalsDto {
     pub online_duration: Decimal,
     pub drink_cups: i64,
     pub new_members: i64,
+    pub electricity_usage: Decimal,
+    pub electricity_per_seat_day: Decimal,
+    pub electricity_per_seat_hour: Decimal,
     pub order_rate: Decimal,
     pub avg_duration: Decimal,
     pub avg_spend_per_person: Decimal,
@@ -236,6 +246,7 @@ pub struct TrendPointDto {
 #[serde(rename_all = "camelCase")]
 pub struct OverviewResponse {
     pub month: String,
+    pub store_id: Option<Uuid>,
     pub store_name: String,
     pub seat_count: i32,
     pub approved_days: usize,
@@ -248,6 +259,8 @@ pub struct OverviewResponse {
     pub online_count: i64,
     pub online_duration: Decimal,
     pub new_members: i64,
+    pub electricity_usage: Decimal,
+    pub avg_electricity_per_seat_day: Decimal,
     pub avg_order_rate: Decimal,
     pub avg_duration: Decimal,
     pub avg_spend_per_person: Decimal,
@@ -298,10 +311,13 @@ fn metrics_to_input(m: Option<app_core::entities::daily_metrics::Model>) -> Dail
             snacks: m.snacks,
             fridge_drinks: m.fridge_drinks,
             homemade_goods: m.homemade_goods,
+            fried_rice_bowls: m.fried_rice_bowls,
+            ice_cream: m.ice_cream,
             errand_cigarette_betelnut: m.errand_cigarette_betelnut,
-            rice_noodles: m.rice_noodles,
-            tea_water: m.tea_water,
-            prize_parking_voucher: m.prize_parking_voucher,
+            water_bar_tea: m.water_bar_tea,
+            goods_prize: m.goods_prize,
+            goods_voucher_deduction: m.goods_voucher_deduction,
+            custom_peripherals: m.custom_peripherals,
             voucher_gift_amount: m.voucher_gift_amount,
             third_party_total: m.third_party_total,
             boss_reward: m.boss_reward,
@@ -322,10 +338,13 @@ fn metrics_to_input(m: Option<app_core::entities::daily_metrics::Model>) -> Dail
             snacks: Decimal::ZERO,
             fridge_drinks: Decimal::ZERO,
             homemade_goods: Decimal::ZERO,
+            fried_rice_bowls: Decimal::ZERO,
+            ice_cream: Decimal::ZERO,
             errand_cigarette_betelnut: Decimal::ZERO,
-            rice_noodles: Decimal::ZERO,
-            tea_water: Decimal::ZERO,
-            prize_parking_voucher: Decimal::ZERO,
+            water_bar_tea: Decimal::ZERO,
+            goods_prize: Decimal::ZERO,
+            goods_voucher_deduction: Decimal::ZERO,
+            custom_peripherals: Decimal::ZERO,
             voucher_gift_amount: Decimal::ZERO,
             third_party_total: Decimal::ZERO,
             boss_reward: Decimal::ZERO,
@@ -358,6 +377,10 @@ impl BusinessService {
                     store_code: s.store_code,
                     store_name: s.store_name,
                     seat_count: s.seat_count,
+                    daily_open_hours: s.daily_open_hours,
+                    meter_multiplier: s.meter_multiplier,
+                    electricity_unit_price: s.electricity_unit_price,
+                    ota_commission_rate: s.ota_commission_rate,
                     status: s.status,
                 })
                 .collect(),
@@ -394,7 +417,8 @@ impl BusinessService {
         let store_name = store
             .as_ref()
             .map_or_else(String::new, |s| s.store_name.clone());
-        let seat_count = store.as_ref().map_or(75, |s| s.seat_count);
+        let seat_count = store.as_ref().map_or(87, |s| s.seat_count);
+        let daily_open_hours = store.as_ref().map_or(24, |s| i32::from(s.daily_open_hours));
 
         let metrics = DailyRepository::find_metrics(db, daily.id)
             .await
@@ -402,7 +426,7 @@ impl BusinessService {
                 request_id: rid.clone(),
             })?;
         let input = metrics_to_input(metrics);
-        let calculated = calculate_daily(&input, seat_count);
+        let calculated = calculate_daily_with_hours(&input, seat_count, daily_open_hours);
 
         let review_rows = DailyRepository::list_reviews(db, daily.id)
             .await
@@ -1279,8 +1303,9 @@ fn safe_div(num: Decimal, den: Decimal, scale: u32) -> Decimal {
     (num / den).round_dp_with_strategy(scale, RoundingStrategy::MidpointAwayFromZero)
 }
 
-fn compute_totals(items: &[DailyRecordDto], seat_count: i32) -> MonthlyTotalsDto {
+fn compute_totals(items: &[DailyRecordDto], seat_count: i32, daily_open_hours: i32) -> MonthlyTotalsDto {
     let mut t = MonthlyTotalsDto::default();
+    let mut elec_days: i64 = 0;
     for item in items {
         t.net_fee_third_party += item.input.net_fee_third_party;
         t.net_fee_cash += item.input.net_fee_cash;
@@ -1293,11 +1318,14 @@ fn compute_totals(items: &[DailyRecordDto], seat_count: i32) -> MonthlyTotalsDto
         t.snacks += item.input.snacks;
         t.fridge_drinks += item.input.fridge_drinks;
         t.homemade_goods += item.input.homemade_goods;
-        t.normal_goods_total += item.calculated.normal_goods_total;
+        t.fried_rice_bowls += item.input.fried_rice_bowls;
+        t.ice_cream += item.input.ice_cream;
         t.errand_cigarette_betelnut += item.input.errand_cigarette_betelnut;
-        t.rice_noodles += item.input.rice_noodles;
-        t.tea_water += item.input.tea_water;
-        t.prize_parking_voucher += item.input.prize_parking_voucher;
+        t.water_bar_tea += item.input.water_bar_tea;
+        t.goods_prize += item.input.goods_prize;
+        t.goods_voucher_deduction += item.input.goods_voucher_deduction;
+        t.custom_peripherals += item.input.custom_peripherals;
+        t.normal_goods_total += item.calculated.normal_goods_total;
         t.goods_total += item.calculated.goods_total;
         t.total_revenue += item.calculated.total_revenue;
         t.voucher_gift_amount += item.input.voucher_gift_amount;
@@ -1311,6 +1339,10 @@ fn compute_totals(items: &[DailyRecordDto], seat_count: i32) -> MonthlyTotalsDto
         t.online_duration += item.input.online_duration;
         t.drink_cups += i64::from(item.input.drink_cups);
         t.new_members += i64::from(item.input.new_members);
+        if let Some(elec) = item.input.electricity_usage {
+            t.electricity_usage += elec;
+            elec_days += 1;
+        }
     }
 
     t.net_fee_third_party = r2(t.net_fee_third_party);
@@ -1324,11 +1356,14 @@ fn compute_totals(items: &[DailyRecordDto], seat_count: i32) -> MonthlyTotalsDto
     t.snacks = r2(t.snacks);
     t.fridge_drinks = r2(t.fridge_drinks);
     t.homemade_goods = r2(t.homemade_goods);
-    t.normal_goods_total = r2(t.normal_goods_total);
+    t.fried_rice_bowls = r2(t.fried_rice_bowls);
+    t.ice_cream = r2(t.ice_cream);
     t.errand_cigarette_betelnut = r2(t.errand_cigarette_betelnut);
-    t.rice_noodles = r2(t.rice_noodles);
-    t.tea_water = r2(t.tea_water);
-    t.prize_parking_voucher = r2(t.prize_parking_voucher);
+    t.water_bar_tea = r2(t.water_bar_tea);
+    t.goods_prize = r2(t.goods_prize);
+    t.goods_voucher_deduction = r2(t.goods_voucher_deduction);
+    t.custom_peripherals = r2(t.custom_peripherals);
+    t.normal_goods_total = r2(t.normal_goods_total);
     t.goods_total = r2(t.goods_total);
     t.total_revenue = r2(t.total_revenue);
     t.voucher_gift_amount = r2(t.voucher_gift_amount);
@@ -1339,46 +1374,76 @@ fn compute_totals(items: &[DailyRecordDto], seat_count: i32) -> MonthlyTotalsDto
     t.net_fee_grand_total = r2(t.net_fee_grand_total);
     t.net_fee_consumption = r2(t.net_fee_consumption);
     t.online_duration = r2(t.online_duration);
+    t.electricity_usage = r2(t.electricity_usage);
 
     let online_dec = Decimal::from(t.online_count);
     let cups_dec = Decimal::from(t.drink_cups);
     let days_dec = Decimal::from(items.len() as i64);
     let seat_dec = Decimal::from(seat_count.max(0));
+    let open_hours_dec = Decimal::from(daily_open_hours.clamp(1, 24));
 
     t.order_rate = r4(safe_div(cups_dec, online_dec, 4));
     t.avg_duration = r2(safe_div(t.online_duration, online_dec, 2));
     t.avg_spend_per_person = r2(safe_div(t.total_revenue, online_dec, 2));
     t.avg_occupancy_rate = r4(safe_div(
         t.online_duration,
-        seat_dec * Decimal::from(24) * days_dec,
+        seat_dec * open_hours_dec * days_dec,
         4,
     ));
     t.avg_revenue_per_seat = r2(safe_div(t.total_revenue, seat_dec * days_dec, 2));
+    t.electricity_per_seat_day = r2(safe_div(
+        t.electricity_usage,
+        seat_dec * Decimal::from(elec_days),
+        2,
+    ));
+    t.electricity_per_seat_hour = r4(safe_div(t.electricity_usage, t.online_duration, 4));
     t
 }
 
 impl ReportService {
+    #[allow(clippy::type_complexity)]
     async fn load_month_buckets(
         db: &DatabaseConnection,
         month: &str,
+        store_id: Option<Uuid>,
         rid: Option<String>,
-    ) -> Result<(String, i32, Vec<DailyRecordDto>, Vec<DailyRecordDto>, usize), AppError> {
+    ) -> Result<
+        (
+            Option<Uuid>,
+            String,
+            i32,
+            i32,
+            Vec<DailyRecordDto>,
+            Vec<DailyRecordDto>,
+            usize,
+        ),
+        AppError,
+    > {
         let (start, end) = month_bounds(month).ok_or_else(|| AppError::BadRequest {
             code: "INVALID_MONTH".to_owned(),
             message: "月份格式须为 YYYY-MM".to_owned(),
             request_id: rid.clone(),
         })?;
-        let store = StoreRepository::find_first(db)
-            .await
-            .map_err(|_| AppError::Internal {
-                request_id: rid.clone(),
-            })?;
+        let store = match store_id {
+            Some(sid) => StoreRepository::find_by_id(db, sid)
+                .await
+                .map_err(|_| AppError::Internal {
+                    request_id: rid.clone(),
+                })?,
+            None => StoreRepository::find_first(db)
+                .await
+                .map_err(|_| AppError::Internal {
+                    request_id: rid.clone(),
+                })?,
+        };
+        let resolved_store_id = store.as_ref().map(|s| s.id);
         let store_name = store
             .as_ref()
             .map_or_else(String::new, |s| s.store_name.clone());
         let seat_count = store.as_ref().map_or(0, |s| s.seat_count);
+        let daily_open_hours = store.as_ref().map_or(24, |s| i32::from(s.daily_open_hours));
 
-        let rows = DailyRepository::list_by_month(db, start, end)
+        let rows = DailyRepository::list_by_month(db, start, end, resolved_store_id)
             .await
             .map_err(|_| AppError::Internal {
                 request_id: rid.clone(),
@@ -1411,17 +1476,26 @@ impl ReportService {
             }
         }
 
-        Ok((store_name, seat_count, approved, pending, draft_or_rejected))
+        Ok((
+            resolved_store_id,
+            store_name,
+            seat_count,
+            daily_open_hours,
+            approved,
+            pending,
+            draft_or_rejected,
+        ))
     }
 
     pub async fn get_monthly(
         db: &DatabaseConnection,
         month: &str,
+        store_id: Option<Uuid>,
         rid: Option<String>,
     ) -> Result<MonthlyReportResponse, AppError> {
-        let (store_name, seat_count, approved, pending, draft_or_rejected) =
-            Self::load_month_buckets(db, month, rid).await?;
-        let totals = compute_totals(&approved, seat_count);
+        let (_, store_name, seat_count, daily_open_hours, approved, pending, draft_or_rejected) =
+            Self::load_month_buckets(db, month, store_id, rid).await?;
+        let totals = compute_totals(&approved, seat_count, daily_open_hours);
         Ok(MonthlyReportResponse {
             month: month.to_owned(),
             store_name,
@@ -1437,11 +1511,12 @@ impl ReportService {
     pub async fn get_overview(
         db: &DatabaseConnection,
         month: &str,
+        store_id: Option<Uuid>,
         rid: Option<String>,
     ) -> Result<OverviewResponse, AppError> {
-        let (store_name, seat_count, approved, pending, _) =
-            Self::load_month_buckets(db, month, rid).await?;
-        let totals = compute_totals(&approved, seat_count);
+        let (resolved_store_id, store_name, seat_count, daily_open_hours, approved, pending, _) =
+            Self::load_month_buckets(db, month, store_id, rid).await?;
+        let totals = compute_totals(&approved, seat_count, daily_open_hours);
         let trends = approved
             .iter()
             .map(|d| TrendPointDto {
@@ -1456,6 +1531,7 @@ impl ReportService {
 
         Ok(OverviewResponse {
             month: month.to_owned(),
+            store_id: resolved_store_id,
             store_name,
             seat_count,
             approved_days: approved.len(),
@@ -1468,6 +1544,8 @@ impl ReportService {
             online_count: totals.online_count,
             online_duration: totals.online_duration,
             new_members: totals.new_members,
+            electricity_usage: totals.electricity_usage,
+            avg_electricity_per_seat_day: totals.electricity_per_seat_day,
             avg_order_rate: totals.order_rate,
             avg_duration: totals.avg_duration,
             avg_spend_per_person: totals.avg_spend_per_person,
@@ -1513,10 +1591,13 @@ mod tests {
             snacks: Decimal::ZERO,
             fridge_drinks: Decimal::ZERO,
             homemade_goods: Decimal::ZERO,
+            fried_rice_bowls: Decimal::ZERO,
+            ice_cream: Decimal::ZERO,
             errand_cigarette_betelnut: Decimal::ZERO,
-            rice_noodles: Decimal::ZERO,
-            tea_water: Decimal::ZERO,
-            prize_parking_voucher: Decimal::ZERO,
+            water_bar_tea: Decimal::ZERO,
+            goods_prize: Decimal::ZERO,
+            goods_voucher_deduction: Decimal::ZERO,
+            custom_peripherals: Decimal::ZERO,
             voucher_gift_amount: Decimal::ZERO,
             third_party_total: Decimal::ZERO,
             boss_reward: Decimal::ZERO,

@@ -9,13 +9,16 @@ use business::application::{
 use chrono::Utc;
 use common::AppError;
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::security::AuthUser;
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MonthQuery {
     pub month: Option<String>,
+    pub store_id: Option<Uuid>,
 }
 
 #[derive(Debug, Serialize)]
@@ -36,7 +39,7 @@ pub async fn get_monthly_report(
         .month
         .unwrap_or_else(|| Utc::now().format("%Y-%m").to_string());
     Ok(Json(
-        ReportService::get_monthly(db, &month, auth_user.request_id).await?,
+        ReportService::get_monthly(db, &month, query.store_id, auth_user.request_id).await?,
     ))
 }
 
@@ -51,7 +54,7 @@ pub async fn get_overview_report(
         .month
         .unwrap_or_else(|| Utc::now().format("%Y-%m").to_string());
     Ok(Json(
-        ReportService::get_overview(db, &month, auth_user.request_id).await?,
+        ReportService::get_overview(db, &month, query.store_id, auth_user.request_id).await?,
     ))
 }
 
@@ -65,7 +68,8 @@ pub async fn get_trends_report(
     let month = query
         .month
         .unwrap_or_else(|| Utc::now().format("%Y-%m").to_string());
-    let overview = ReportService::get_overview(db, &month, auth_user.request_id).await?;
+    let overview =
+        ReportService::get_overview(db, &month, query.store_id, auth_user.request_id).await?;
     Ok(Json(TrendsResponse {
         month,
         items: overview.trends,

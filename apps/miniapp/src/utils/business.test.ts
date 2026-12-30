@@ -70,6 +70,7 @@ describe('buildRawInputPayload', () => {
     const form = createEmptyRawInputForm();
     form.netFeeThirdParty = '3350';
     form.netFeeCash = '-59.00';
+    form.goodsVoucherDeduction = '-170.30';
     form.onlineCount = '217';
     form.onlineDuration = '972.38';
     form.electricityUsage = '';
@@ -79,6 +80,7 @@ describe('buildRawInputPayload', () => {
     if (result.ok) {
       expect(result.input.netFeeThirdParty).toBe('3350.00');
       expect(result.input.netFeeCash).toBe('-59.00');
+      expect(result.input.goodsVoucherDeduction).toBe('-170.30');
       expect(result.input.onlineCount).toBe(217);
       expect(result.input.electricityUsage).toBeNull();
     }

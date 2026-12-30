@@ -120,10 +120,15 @@ impl DailyRepository {
         db: &DatabaseConnection,
         start: NaiveDate,
         end: NaiveDate,
+        store_id: Option<Uuid>,
     ) -> Result<Vec<business_daily::Model>, DbErr> {
-        business_daily::Entity::find()
+        let mut query = business_daily::Entity::find()
             .filter(business_daily::Column::BusinessDate.gte(start))
-            .filter(business_daily::Column::BusinessDate.lt(end))
+            .filter(business_daily::Column::BusinessDate.lt(end));
+        if let Some(sid) = store_id {
+            query = query.filter(business_daily::Column::StoreId.eq(sid));
+        }
+        query
             .order_by_asc(business_daily::Column::BusinessDate)
             .all(db)
             .await
@@ -252,10 +257,13 @@ impl DailyRepository {
             snacks: Set(input.snacks),
             fridge_drinks: Set(input.fridge_drinks),
             homemade_goods: Set(input.homemade_goods),
+            fried_rice_bowls: Set(input.fried_rice_bowls),
+            ice_cream: Set(input.ice_cream),
             errand_cigarette_betelnut: Set(input.errand_cigarette_betelnut),
-            rice_noodles: Set(input.rice_noodles),
-            tea_water: Set(input.tea_water),
-            prize_parking_voucher: Set(input.prize_parking_voucher),
+            water_bar_tea: Set(input.water_bar_tea),
+            goods_prize: Set(input.goods_prize),
+            goods_voucher_deduction: Set(input.goods_voucher_deduction),
+            custom_peripherals: Set(input.custom_peripherals),
             voucher_gift_amount: Set(input.voucher_gift_amount),
             third_party_total: Set(input.third_party_total),
             boss_reward: Set(input.boss_reward),

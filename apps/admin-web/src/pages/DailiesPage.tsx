@@ -111,6 +111,7 @@ export function DailiesPage() {
 
   const [month, setMonth] = useState<string>(DEFAULT_BUSINESS_MONTH);
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [storeIdFilter, setStoreIdFilter] = useState<string | undefined>(undefined);
   const [items, setItems] = useState<DailyRecordDto[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -143,6 +144,7 @@ export function DailiesPage() {
         const res = await fetchDailies({
           month: nextMonth,
           status: nextStatus || undefined,
+          storeId: storeIdFilter,
           page: nextPage,
           pageSize: nextPageSize,
         });
@@ -156,7 +158,7 @@ export function DailiesPage() {
         setLoading(false);
       }
     },
-    [],
+    [storeIdFilter],
   );
 
   useEffect(() => {
@@ -180,6 +182,7 @@ export function DailiesPage() {
     fetchDailies({
       month,
       status: statusFilter || undefined,
+      storeId: storeIdFilter,
       page,
       pageSize,
     })
@@ -206,7 +209,7 @@ export function DailiesPage() {
     return () => {
       active = false;
     };
-  }, [month, statusFilter, page, pageSize]);
+  }, [month, statusFilter, storeIdFilter, page, pageSize]);
 
   const defaultStoreId = useMemo(() => stores[0]?.id ?? '', [stores]);
 
@@ -299,6 +302,7 @@ export function DailiesPage() {
       const { blob, filename } = await exportDailiesExcel({
         month,
         status: statusFilter || undefined,
+        storeId: storeIdFilter,
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -612,6 +616,22 @@ export function DailiesPage() {
         }}
       >
         <Space wrap>
+          {stores.length > 0 && (
+            <Select
+              allowClear
+              placeholder="全部门店"
+              value={storeIdFilter}
+              style={{ minWidth: 190 }}
+              options={stores.map((s) => ({
+                label: `${s.storeName}（${s.seatCount}座）`,
+                value: s.id,
+              }))}
+              onChange={(next) => {
+                setStoreIdFilter(next);
+                setPage(1);
+              }}
+            />
+          )}
           <MonthSelector
             value={month}
             onChange={(next) => {
@@ -722,7 +742,7 @@ export function DailiesPage() {
           showIcon
           style={{ marginBottom: 16 }}
           title="计算口径说明"
-          description="保存时仅提交 22 项原始录入值，线下小计、线上小计、营业总收入、现金应存、点单率、客单价、上座率与机效均由 Rust 后端 Decimal 引擎精确计算返回。现金网费支持负数。"
+          description="保存时仅提交 25 项原始录入值，线下网费、线上团购总额、普通商品总额、营业总收入、现金应存、点单率、客单价、上座率与机效均由 Rust 后端 Decimal 引擎精确计算返回。现金网费与商品卡券抵扣支持负数。"
         />
 
         <Form<DailyFormValues>

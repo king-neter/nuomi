@@ -217,10 +217,13 @@ export interface RawInputFormState {
   snacks: string;
   fridgeDrinks: string;
   homemadeGoods: string;
+  friedRiceBowls: string;
+  iceCream: string;
   errandCigaretteBetelnut: string;
-  riceNoodles: string;
-  teaWater: string;
-  prizeParkingVoucher: string;
+  waterBarTea: string;
+  goodsPrize: string;
+  goodsVoucherDeduction: string;
+  customPeripherals: string;
   voucherGiftAmount: string;
   thirdPartyTotal: string;
   bossReward: string;
@@ -243,10 +246,13 @@ export function createEmptyRawInputForm(): RawInputFormState {
     snacks: '0.00',
     fridgeDrinks: '0.00',
     homemadeGoods: '0.00',
+    friedRiceBowls: '0.00',
+    iceCream: '0.00',
     errandCigaretteBetelnut: '0.00',
-    riceNoodles: '0.00',
-    teaWater: '0.00',
-    prizeParkingVoucher: '0.00',
+    waterBarTea: '0.00',
+    goodsPrize: '0.00',
+    goodsVoucherDeduction: '0.00',
+    customPeripherals: '0.00',
     voucherGiftAmount: '0.00',
     thirdPartyTotal: '0.00',
     bossReward: '0.00',
@@ -270,10 +276,13 @@ export function rawInputDtoToForm(input: DailyRawInputDto): RawInputFormState {
     snacks: input.snacks ?? '0.00',
     fridgeDrinks: input.fridgeDrinks ?? '0.00',
     homemadeGoods: input.homemadeGoods ?? '0.00',
+    friedRiceBowls: input.friedRiceBowls ?? '0.00',
+    iceCream: input.iceCream ?? '0.00',
     errandCigaretteBetelnut: input.errandCigaretteBetelnut ?? '0.00',
-    riceNoodles: input.riceNoodles ?? '0.00',
-    teaWater: input.teaWater ?? '0.00',
-    prizeParkingVoucher: input.prizeParkingVoucher ?? '0.00',
+    waterBarTea: input.waterBarTea ?? '0.00',
+    goodsPrize: input.goodsPrize ?? '0.00',
+    goodsVoucherDeduction: input.goodsVoucherDeduction ?? '0.00',
+    customPeripherals: input.customPeripherals ?? '0.00',
     voucherGiftAmount: input.voucherGiftAmount ?? '0.00',
     thirdPartyTotal: input.thirdPartyTotal ?? '0.00',
     bossReward: input.bossReward ?? '0.00',
@@ -389,10 +398,21 @@ export const RAW_INPUT_GROUPS: readonly FieldGroupConfig[] = [
       { key: 'snacks', label: '零食小吃', unit: '元', kind: 'money', placeholder: '0.00' },
       { key: 'fridgeDrinks', label: '冰箱饮料', unit: '元', kind: 'money', placeholder: '0.00' },
       { key: 'homemadeGoods', label: '自制商品', unit: '元', kind: 'money', placeholder: '0.00' },
-      { key: 'errandCigaretteBetelnut', label: '跑腿香烟槟榔', unit: '元', kind: 'money', placeholder: '0.00' },
-      { key: 'riceNoodles', label: '盖浇饭面条', unit: '元', kind: 'money', placeholder: '0.00' },
-      { key: 'teaWater', label: '清香茶水', unit: '元', kind: 'money', placeholder: '0.00' },
-      { key: 'prizeParkingVoucher', label: '中奖兑换停车卷', unit: '元', kind: 'money', placeholder: '0.00' },
+      { key: 'friedRiceBowls', label: '炸食盖浇饭', unit: '元', kind: 'money', placeholder: '0.00' },
+      { key: 'iceCream', label: '雪糕', unit: '元', kind: 'money', placeholder: '0.00' },
+      { key: 'errandCigaretteBetelnut', label: '跑腿香烟代购', unit: '元', kind: 'money', placeholder: '0.00' },
+      { key: 'waterBarTea', label: '水吧（含茶叶）', unit: '元', kind: 'money', placeholder: '0.00' },
+      { key: 'goodsPrize', label: '商品兑奖', unit: '元', kind: 'money', placeholder: '0.00' },
+      {
+        key: 'goodsVoucherDeduction',
+        label: '商品卡券抵扣',
+        unit: '元',
+        kind: 'money',
+        allowNegative: true,
+        hint: '允许负数，如 -170.30',
+        placeholder: '可输入负数如 -170.30',
+      },
+      { key: 'customPeripherals', label: '自选外设', unit: '元', kind: 'money', placeholder: '0.00' },
     ],
   },
   {
